@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo Day — TalentoOPS IA</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;}
+  :root{--azul:#0d3b66;--azul2:#1b6ca8;--verde:#1b998b;--gris:#eef3f8;--texto:#1c2733;}
+  body{font-family:"Segoe UI",system-ui,Arial,sans-serif;color:var(--texto);background:#0a2036;overflow:hidden;}
+  .deck{width:100vw;height:100vh;display:flex;align-items:center;justify-content:center;}
+  .slide{
+    width:min(1100px,94vw); height:min(640px,88vh);
+    background:#fff; border-radius:16px; padding:52px 60px;
+    display:none; flex-direction:column; justify-content:center;
+    box-shadow:0 20px 60px rgba(0,0,0,.4); position:relative; overflow:hidden;
+  }
+  .slide.active{display:flex;}
+  .slide::after{content:attr(data-n); position:absolute; right:26px; bottom:18px; color:#b7c6d6; font-size:13px;}
+  h1{font-size:46px; color:var(--azul); line-height:1.08; margin-bottom:14px;}
+  h2{font-size:14px; letter-spacing:3px; color:var(--verde); text-transform:uppercase; margin-bottom:10px;}
+  p{font-size:20px; line-height:1.55; margin:8px 0; color:#33475c;}
+  ul{margin:14px 0 0 22px;}
+  li{font-size:19px; line-height:1.7; margin:6px 0;}
+  .cover{background:linear-gradient(135deg,var(--azul),var(--azul2)); color:#fff;}
+  .cover h1{color:#fff; font-size:54px;}
+  .cover h2{color:#9fe6da;}
+  .cover p{color:#d6e6f4;}
+  .tag{font-style:italic; font-size:23px; color:#9fe6da;}
+  .time{position:absolute; top:22px; right:26px; background:var(--verde); color:#fff; font-size:13px; font-weight:700; padding:5px 14px; border-radius:20px;}
+  .icon{font-size:54px; margin-bottom:6px;}
+  .two{display:grid; grid-template-columns:1fr 1fr; gap:26px; margin-top:10px;}
+  .box{background:var(--gris); border-radius:12px; padding:20px; border-left:6px solid var(--azul2);}
+  .box b{color:var(--azul); font-size:18px;}
+  .box p{font-size:16px; margin-top:5px;}
+  .kpi{display:flex; gap:26px; margin-top:22px;}
+  .kpi div{background:var(--gris); border-radius:12px; padding:16px 22px;}
+  .kpi b{display:block; font-size:34px; color:var(--azul2);}
+  .kpi small{color:#5a6b7c;}
+  .flow{display:flex; align-items:center; gap:10px; margin-top:22px; flex-wrap:wrap;}
+  .flow span{background:var(--azul); color:#fff; padding:10px 16px; border-radius:10px; font-size:15px;}
+  .flow i{color:var(--verde); font-size:22px; font-style:normal;}
+  .progress{position:fixed; bottom:0; left:0; height:5px; background:var(--verde); transition:.3s; z-index:50;}
+  .hint{position:fixed; bottom:12px; right:16px; color:#7f96ab; font-size:12px; z-index:50;}
+  @media print{
+    body{background:#fff; overflow:visible;}
+    .deck{display:block; width:auto; height:auto;}
+    .slide{display:flex !important; page-break-after:always; box-shadow:none; width:100%; height:100vh; border-radius:0;}
+    .slide:last-child{page-break-after:auto;}
+    .progress,.hint{display:none;}
+    .cover{background:var(--azul) !important; -webkit-print-color-adjust:exact; print-color-adjust:exact;}
+    *{-webkit-print-color-adjust:exact; print-color-adjust:exact;}
+  }
+</style>
+</head>
+<body>
+<div class="deck">
+
+  <!-- Portada -->
+  <section class="slide active cover" data-n="Portada">
+    <h2>Innovation Challenge · Nuevas Tecnologías</h2>
+    <h1>TalentoOPS&nbsp;IA</h1>
+    <div class="tag">Del folder físico al acta lista</div>
+    <p style="margin-top:22px">Automatización del talento humano por contratos OPS (precontractual → contractual → poscontractual).<br>
+    Hospital de Tauramena, Casanare.</p>
+  </section>
+
+  <!-- 01 Problema -->
+  <section class="slide" data-n="01 / Problema">
+    <div class="time">1 min</div>
+    <div class="icon">⚠️</div>
+    <h2>01 · Problema</h2>
+    <h1 style="font-size:38px">Contratación OPS gestionada a mano</h1>
+    <ul>
+      <li>Hojas de vida y carpetas en <b>físico</b>, escaneadas y revisadas una por una.</li>
+      <li>Checklists diferenciados (médico, asistencial, administrativo) sin control central.</li>
+      <li>Informes y cuentas de cobro por correo; <b>% de ejecución</b> calculado manualmente.</li>
+      <li>El supervisor redacta un <b>acta</b> por cada cuenta de cobro.</li>
+      <li>Sin trazabilidad ni alertas: pagos tardíos y riesgo de auditoría.</li>
+    </ul>
+  </section>
+
+  <!-- 02 Solución -->
+  <section class="slide" data-n="02 / Solución">
+    <div class="time">1 min</div>
+    <div class="icon">🧩</div>
+    <h2>02 · Solución</h2>
+    <h1 style="font-size:38px">Una plataforma para todo el ciclo</h1>
+    <div class="two">
+      <div class="box"><b>Precontractual</b><p>Radicación y validación automática de la carpeta.</p></div>
+      <div class="box"><b>Contractual</b><p>Contratos por horas, actividades o monto fijo + soportes.</p></div>
+      <div class="box"><b>Cobro</b><p>Informes, cuentas parciales/finales y % de ejecución.</p></div>
+      <div class="box"><b>Poscontractual</b><p>Acta, liquidación y expediente digital único.</p></div>
+    </div>
+  </section>
+
+  <!-- 03 IA -->
+  <section class="slide" data-n="03 / IA">
+    <div class="time">1 min</div>
+    <div class="icon">🤖</div>
+    <h2>03 · Inteligencia Artificial</h2>
+    <h1 style="font-size:34px">La IA lee, valida, compara y redacta</h1>
+    <ul>
+      <li><b>OCR + visión:</b> clasifica documentos y valida el checklist del perfil.</li>
+      <li><b>Patrones en hojas de vida:</b> detecta inconsistencias y perfiles duplicados.</li>
+      <li><b>NLP:</b> revisa informes, soportes y calcula el % de ejecución.</li>
+      <li><b>Generativa:</b> crea plantillas y <b>prellena el acta</b> del supervisor.</li>
+      <li><b>Human-in-the-loop:</b> la IA sugiere, el funcionario aprueba y firma.</li>
+    </ul>
+  </section>
+
+  <!-- 04 Demo -->
+  <section class="slide" data-n="04 / Demo">
+    <div class="time">1 min</div>
+    <div class="icon">▶️</div>
+    <h2>04 · Demo</h2>
+    <h1 style="font-size:34px">Así funcionaría</h1>
+    <div class="flow">
+      <span>📁 Carpeta PDF</span><i>→</i>
+      <span>🤖 OCR + clasificación</span><i>→</i>
+      <span>✅ Checklist 83%</span><i>→</i>
+      <span>📄 Soportes</span><i>→</i>
+      <span>📊 72% ejecución</span><i>→</i>
+      <span>🖊️ Acta prellenada</span><i>→</i>
+      <span>✍️ Firma</span>
+    </div>
+    <div class="kpi">
+      <div><b>2.4 d</b><small>radicación → acta</small></div>
+      <div><b>6/6</b><small>documentos clasificados</small></div>
+      <div><b>1</b><small>alerta de vencimiento</small></div>
+    </div>
+  </section>
+
+  <!-- 05 Valor -->
+  <section class="slide" data-n="05 / Valor">
+    <div class="time">1 min</div>
+    <div class="icon">🚀</div>
+    <h2>05 · Valor</h2>
+    <h1 style="font-size:38px">Por qué alguien lo usaría</h1>
+    <ul>
+      <li>Menos reprocesos para secretaría, Talento Humano y supervisores.</li>
+      <li>Pagos oportunos y correctos para los contratistas.</li>
+      <li>Cumplimiento normativo y evidencia auditable (Ley 1581).</li>
+      <li>Escalable a cualquier entidad pública con contratación OPS.</li>
+    </ul>
+    <p style="margin-top:20px; color:var(--verde); font-weight:700; font-size:22px">Del folder físico al acta lista.</p>
+  </section>
+
+</div>
+<div class="progress" id="prog"></div>
+<div class="hint">← → para navegar · Ctrl+P para PDF</div>
+
+<script>
+  const slides = [...document.querySelectorAll('.slide')];
+  let i = 0;
+  const prog = document.getElementById('prog');
+  function show(n){
+    i = Math.max(0, Math.min(slides.length-1, n));
+    slides.forEach((s,k)=>s.classList.toggle('active', k===i));
+    prog.style.width = ((i+1)/slides.length*100)+'%';
+  }
+  document.addEventListener('keydown', e=>{
+    if(e.key==='ArrowRight'||e.key===' ') show(i+1);
+    if(e.key==='ArrowLeft') show(i-1);
+  });
+  document.addEventListener('click', e=>{ if(!e.target.closest('a')) show(i+1); });
+  show(0);
+</script>
+</body>
+</html>

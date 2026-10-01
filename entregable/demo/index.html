@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TalentoOPS IA — Prototipo</title>
+<style>
+  *{box-sizing:border-box; margin:0; padding:0;}
+  :root{
+    --azul:#0d3b66; --azul2:#1b6ca8; --verde:#1b998b; --gris:#eef3f8;
+    --texto:#1c2733; --borde:#d8e2ec; --rojo:#c0392b; --ambar:#e8a33d;
+  }
+  body{font-family:"Segoe UI",system-ui,Arial,sans-serif; color:var(--texto); background:var(--gris);}
+  .app{display:flex; min-height:100vh;}
+  aside{width:250px; background:var(--azul); color:#fff; padding:18px 0; position:sticky; top:0; height:100vh; overflow:auto;}
+  aside .logo{padding:0 20px 16px; border-bottom:1px solid #27527c;}
+  aside .logo b{font-size:19px;}
+  aside .logo small{display:block; color:#9dc0e0; font-size:11px; margin-top:3px;}
+  aside nav a{display:block; padding:11px 20px; color:#cfe0ef; text-decoration:none; cursor:pointer; font-size:13.5px; border-left:3px solid transparent;}
+  aside nav a:hover{background:#124877;}
+  aside nav a.active{background:#124877; color:#fff; border-left-color:var(--verde);}
+  main{flex:1; padding:22px 28px; max-width:1200px;}
+  h1{font-size:22px; color:var(--azul); margin-bottom:4px;}
+  .sub{color:#5a6b7c; font-size:13px; margin-bottom:18px;}
+  .card{background:#fff; border:1px solid var(--borde); border-radius:10px; padding:16px; margin-bottom:14px; box-shadow:0 1px 3px rgba(0,0,0,.04);}
+  .card h3{font-size:15px; color:var(--azul2); margin-bottom:8px;}
+  .row{display:flex; gap:14px; flex-wrap:wrap;}
+  .row > *{flex:1; min-width:200px;}
+  button{background:var(--azul2); color:#fff; border:0; border-radius:7px; padding:9px 15px; font-size:13px; cursor:pointer; transition:.15s;}
+  button:hover{background:var(--azul);}
+  button.verde{background:var(--verde);} button.verde:hover{background:#158a7d;}
+  button.gris{background:#e3eaf2; color:var(--azul);} button.gris:hover{background:#d3dfeb;}
+  button.rojo{background:var(--rojo);}
+  .chip{display:inline-block; padding:2px 9px; border-radius:20px; font-size:11px; font-weight:600;}
+  .ok{background:#e3f6f2; color:#0f7a6c;}
+  .warn{background:#fdf1dd; color:#9c6a12;}
+  .bad{background:#fbe6e4; color:#a83228;}
+  .info{background:#e6eff8; color:#1b6ca8;}
+  table{width:100%; border-collapse:collapse; font-size:13px;}
+  th{text-align:left; color:#5a6b7c; font-size:11.5px; text-transform:uppercase; padding:8px 6px; border-bottom:2px solid var(--borde);}
+  td{padding:9px 6px; border-bottom:1px solid var(--borde); vertical-align:middle;}
+  .drop{border:2px dashed var(--azul2); border-radius:10px; padding:26px; text-align:center; color:var(--azul2); background:#f6fafd; cursor:pointer;}
+  .bar{height:10px; background:#dfe8f1; border-radius:6px; overflow:hidden;}
+  .bar span{display:block; height:100%; background:linear-gradient(90deg,var(--azul2),var(--verde));}
+  .hidden{display:none;}
+  .ia-box{background:#0d2233; color:#cfe4f5; border-radius:8px; padding:13px; font-size:12.5px; line-height:1.6;}
+  .ia-box b{color:#7ee0d1;}
+  .kpi{background:#fff; border:1px solid var(--borde); border-radius:10px; padding:14px; flex:1; min-width:150px;}
+  .kpi b{display:block; font-size:26px; color:var(--azul);}
+  .kpi small{color:#5a6b7c; font-size:12px;}
+  .acta{border:1px solid var(--borde); border-radius:8px; padding:18px; background:#fff; font-size:13px; line-height:1.7;}
+  .acta h4{color:var(--azul); margin-bottom:8px;}
+  .spinner{display:inline-block; width:13px; height:13px; border:2px solid #fff; border-top-color:transparent; border-radius:50%; animation:sp .7s linear infinite; vertical-align:-2px;}
+  @keyframes sp{to{transform:rotate(360deg);}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="logo"><b>TalentoOPS IA</b><small>Hospital de Tauramena</small></div>
+    <nav id="nav">
+      <a data-v="inicio" class="active">🏠 Inicio</a>
+      <a data-v="radicacion">📁 Radicación + IA</a>
+      <a data-v="checklist">✅ Checklist por perfil</a>
+      <a data-v="contratos">📄 Contratos OPS</a>
+      <a data-v="cobro">💵 Informes y cuentas</a>
+      <a data-v="acta">🖊️ Acta del supervisor</a>
+      <a data-v="ia">🤖 Análisis IA</a>
+      <a data-v="alertas">🔔 Alertas</a>
+      <a data-v="tablero">📊 Tablero gerencia</a>
+    </nav>
+  </aside>
+  <main id="main"></main>
+</div>
+
+<script>
+/* ---------------- Datos simulados ---------------- */
+const contratistas = [
+  {id:1, nombre:"Ana M. Ríos", doc:"1.112.345.678", perfil:"Médico", modalidad:"HORAS", valor:"$8.400.000", ejec:"72"},
+  {id:2, nombre:"Carlos Peña", doc:"1.098.223.411", perfil:"Asistencial", modalidad:"ACTIVIDADES", valor:"$3.200.000", ejec:"88"},
+  {id:3, nombre:"Laura Gómez", doc:"1.120.556.901", perfil:"Administrativo", modalidad:"MONTO_FIJO", valor:"$4.500.000", ejec:"95"},
+  {id:4, nombre:"Jorge Duarte", doc:"79.554.201", perfil:"Médico", modalidad:"ACTIVIDADES", valor:"$6.100.000", ejec:"41"}
+];
+
+const clasificados = [
+  {doc:"Hoja de vida", tipo:"HOJA_DE_VIDA", conf:97, estado:"ok"},
+  {doc:"Cédula de ciudadanía", tipo:"CEDULA", conf:99, estado:"ok"},
+  {doc:"Título de médico", tipo:"TITULO", conf:94, estado:"ok"},
+  {doc:"RETHUS", tipo:"RETHUS", conf:91, estado:"ok"},
+  {doc:"Póliza RC", tipo:"POLIZA", conf:88, estado:"vencido", nota:"venció 12/08/2026"},
+  {doc:"Certificado ARL", tipo:"ARL", conf:—, estado:"falta", nota:"no encontrado en la carpeta"}
+];
+</script>
+
+<script>
+/* ---------------- Render de vistas ---------------- */
+const main = document.getElementById('main');
+
+function setView(v){
+  document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('active', a.dataset.v===v));
+  main.innerHTML = views[v]();
+  if(renderHooks[v]) renderHooks[v]();
+}
+
+const views = {
+  inicio: () => `
+    <h1>Panel de gestión OPS</h1>
+    <div class="sub">Ciclo precontractual · contractual · poscontractual — Hospital de Tauramena, Casanare</div>
+    <div class="row">
+      <div class="kpi"><b>42</b><small>Contratos OPS activos</small></div>
+      <div class="kpi"><b>3</b><small>Cuentas de cobro en revisión</small></div>
+      <div class="kpi"><b>74%</b><small>Ejecución promedio</small></div>
+      <div class="kpi"><b>5</b><small>Alertas de documentos</small></div>
+    </div>
+    <div class="card">
+      <h3>Radicación reciente</h3>
+      <table><tr><th>Contratista</th><th>Perfil</th><th>Modalidad</th><th>Checklist IA</th><th>Estado</th></tr>
+      ${contratistas.map(c=>`<tr>
+        <td><b>${c.nombre}</b><br><small>${c.doc}</small></td>
+        <td>${c.perfil}</td><td>${c.modalidad}</td>
+        <td><span class="chip ${c.ejec>='70'?'ok':c.ejec>='50'?'warn':'bad'}">${c.ejec}% ejecución</span></td>
+        <td><span class="chip info">En ejecución</span></td></tr>`).join('')}
+      </table>
+    </div>
+    <div class="card">
+      <h3>Acciones rápidas</h3>
+      <button onclick="setView('radicacion')">📁 Radicar carpeta</button>
+      <button class="verde" onclick="setView('cobro')">💵 Revisar cuentas de cobro</button>
+      <button class="gris" onclick="setView('ia')">🤖 Analizar hojas de vida</button>
+    </div>`,
+
+  radicacion: () => `
+    <h1>Radicación de carpeta</h1>
+    <div class="sub">Secretaría sube la carpeta escaneada; la IA la clasifica y valida.</div>
+    <div class="card">
+      <h3>1. Datos del contratista</h3>
+      <div class="row">
+        <div><label>Nombre</label><br><input value="Ana M. Ríos" style="width:100%;padding:8px;border:1px solid var(--borde);border-radius:6px"></div>
+        <div><label>Perfil</label><br>
+          <select style="width:100%;padding:8px;border:1px solid var(--borde);border-radius:6px">
+            <option>Médico</option><option>Asistencial</option><option>Administrativo</option>
+          </select></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>2. Cargar carpeta (PDF / imágenes)</h3>
+      <div class="drop" onclick="analizarIA()">📎 Arrastra los archivos aquí o haz clic — <b>carpeta_ana_rios.pdf</b></div>
+      <div id="iaResult" class="hidden" style="margin-top:14px"></div>
+    </div>`,
+
+  checklist: () => `
+    <h1>Checklist por perfil</h1>
+    <div class="sub">Verificación automática contra el checklist del tipo de personal.</div>
+    <div class="card">
+      <div class="row" style="align-items:center">
+        <div><b>Ana M. Ríos</b> — Perfil: <b>MÉDICO</b><br><small>Radicado 30/09/2026 · 14 documentos detectados</small></div>
+        <div style="text-align:right"><span class="chip warn">CUMPLE CON OBSERVACIONES</span> · 83%</div>
+      </div>
+      <div class="bar" style="margin:12px 0"><span style="width:83%"></span></div>
+      <table>
+        <tr><th>Ítem</th><th>Documento</th><th>Requerido</th><th>Estado</th></tr>
+        ${clasificados.map(c=>`<tr>
+          <td>${c.tipo}</td><td>${c.doc}</td><td>${c.tipo==='POLIZA'?'Sí (vencimiento)':'Sí'}</td>
+          <td>${c.estado==='ok'?'<span class="chip ok">✔ OK</span>':c.estado==='vencido'?'<span class="chip warn">⚠ VENCIDO</span>':'<span class="chip bad">✖ FALTA</span>'}
+          ${c.nota?`<br><small>${c.nota}</small>`:''}</td></tr>`).join('')}
+      </table>
+      <div style="margin-top:14px">
+        <button class="verde" onclick="alert('Carpeta aprobada con observaciones')">Aprobar</button>
+        <button class="rojo" onclick="alert('Devuelta al contratista con faltantes')">Devolver</button>
+      </div>
+    </div>`,
+
+  contratos: () => `
+    <h1>Contratos OPS</h1>
+    <div class="sub">Las tres modalidades: por horas, por actividades y monto fijo mensual.</div>
+    <div class="card"><table>
+      <tr><th>Contrato</th><th>Contratista</th><th>Modalidad</th><th>Valor</th><th>Ejecución</th><th>Estado</th></tr>
+      ${contratistas.map((c,i)=>`<tr>
+        <td>OPS-2026-0${11+i}</td><td>${c.nombre}</td><td>${c.modalidad}</td><td>${c.valor}</td>
+        <td><div class="bar" style="width:110px"><span style="width:${c.ejec}%"></span></div><small>${c.ejec}%</small></td>
+        <td><span class="chip ok">EN EJECUCIÓN</span></td></tr>`).join('')}
+    </table></div>`,
+
+  cobro: () => `
+    <h1>Informes y cuentas de cobro</h1>
+    <div class="sub">Informe mensual del contratista, soportes y cálculo del % de ejecución.</div>
+    <div class="card">
+      <h3>Cuenta de cobro CC-2026-091 · Contrato OPS-2026-011 (Ana M. Ríos)</h3>
+      <table>
+        <tr><th>Actividad</th><th>Fecha</th><th>Soportes</th><th>Validación IA</th></tr>
+        <tr><td>Capacitación TB</td><td>05/09/2026</td><td>2 archivos</td><td><span class="chip ok">COHERENTE</span></td></tr>
+        <tr><td>Consulta externa</td><td>18/09/2026</td><td>4 archivos</td><td><span class="chip ok">COHERENTE</span></td></tr>
+        <tr><td>Informe mensual</td><td>28/09/2026</td><td>1 archivo</td><td><span class="chip warn">SIN SOPORTE (ítem 3)</span></td></tr>
+      </table>
+      <div style="margin-top:12px">
+        <b>% de ejecución calculado por IA:</b> 72% &nbsp;·&nbsp; <b>Valor a pagar:</b> $4.320.000
+        <div class="bar" style="margin:8px 0; max-width:340px"><span style="width:72%"></span></div>
+        <button class="verde" onclick="setView('acta')">Generar acta →</button>
+      </div>
+    </div>`,
+
+  acta: () => `
+    <h1>Acta del supervisor</h1>
+    <div class="sub">Acta prellenada por IA con datos del contrato, % de ejecución y validaciones.</div>
+    <div class="card">
+      <button class="verde" id="btnActa" onclick="generarActa()">🖊️ Generar acta con IA</button>
+      <div id="actaBox" style="margin-top:14px"></div>
+    </div>`,
+
+  ia: () => `
+    <h1>Análisis de Inteligencia Artificial</h1>
+    <div class="sub">Patrones en hojas de vida, plantillas automáticas y revisión de informes.</div>
+    <div class="card">
+      <h3>🔎 Patrones en hojas de vida</h3>
+      <table>
+        <tr><th>Contratista</th><th>Tipo de hallazgo</th><th>Severidad</th><th>Descripción</th></tr>
+        <tr><td>Jorge Duarte</td><td>Experiencia solapada</td><td><span class="chip bad">ALTA</span></td><td>Dos certificados cubren las mismas fechas (2023–2024).</td></tr>
+        <tr><td>Carlos Peña</td><td>Perfil duplicado</td><td><span class="chip warn">MEDIA</span></td><td>Experiencia idéntica a otro contratista del mismo período.</td></tr>
+        <tr><td>Laura Gómez</td><td>Título no verificable</td><td><span class="chip warn">MEDIA</span></td><td>No se encontró registro de la institución que expide el título.</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h3>🧩 Generar plantilla automáticamente</h3>
+      <button onclick="document.getElementById('pl').classList.toggle('hidden')">Generar plantilla de acta</button>
+      <div id="pl" class="hidden ia-box" style="margin-top:12px">
+        <b>IA:</b> plantilla generada para modalidad <b>POR ACTIVIDADES</b>:<br>
+        "ACTA No. {{numero}} — Contrato {{contrato}} | Contratista {{nombre}} | Período {{periodo}} |
+        Actividades ejecutadas {{actividades}} | % Ejecución {{ejecucion}} | Soporte validado {{si_no}} |
+        Observaciones {{observaciones}}."
+      </div>
+    </div>
+    <div class="card">
+      <h3>📝 Revisión de informes</h3>
+      <p>La IA verificó 3 informes: 1 con inconsistencia (actividad sin soporte), 2 coherentes.
+      Resumen enviado al supervisor para revisión final.</p>
+    </div>`,
+
+  alertas: () => `
+    <h1>Alertas</h1>
+    <div class="sub">Vencimientos y pendientes detectados automáticamente.</div>
+    <div class="card"><table>
+      <tr><th>Alerta</th><th>Entidad</th><th>Severidad</th><th>Acción</th></tr>
+      <tr><td>Póliza RC vencida el 12/08/2026</td><td>Ana M. Ríos</td><td><span class="chip bad">ALTA</span></td><td>Notificar al contratista</td></tr>
+      <tr><td>RETHUS por vencer (30 días)</td><td>Jorge Duarte</td><td><span class="chip warn">MEDIA</span></td><td>Alertar a Talento Humano</td></tr>
+      <tr><td>Contrato OPS-2026-014 termina en 20 días</td><td>Contrato</td><td><span class="chip warn">MEDIA</span></td><td>Iniciar liquidación</td></tr>
+      <tr><td>Cuenta de cobro pendiente de firma</td><td>CC-2026-091</td><td><span class="chip info">INFO</span></td><td>Recordar al supervisor</td></tr>
+    </table></div>`,
+
+  tablero: () => `
+    <h1>Tablero de gerencia</h1>
+    <div class="sub">Indicadores consolidados del talento humano por OPS.</div>
+    <div class="row">
+      <div class="kpi"><b>42</b><small>Contratos activos</small></div>
+      <div class="kpi"><b>18 / 14 / 10</b><small>Horas / Actividades / Monto fijo</small></div>
+      <div class="kpi"><b>74%</b><small>Ejecución promedio</small></div>
+      <div class="kpi"><b>2.4 días</b><small>Tiempo radicación → acta</small></div>
+      <div class="kpi"><b>5</b><small>Alertas activas</small></div>
+    </div>
+    <div class="card">
+      <h3>Distribución por modalidad</h3>
+      <div class="bar" style="height:22px"><span style="width:43%"></span></div><small>Horas 43%</small><br><br>
+      <div class="bar" style="height:22px"><span style="width:33%"></span></div><small>Actividades 33%</small><br><br>
+      <div class="bar" style="height:22px"><span style="width:24%"></span></div><small>Monto fijo 24%</small>
+    </div>`
+};
+
+/* ---------------- Interacciones ---------------- */
+const estadoIcon = {ok:'✔ OK', vencido:'⚠ VENCIDO', falta:'✖ FALTA', dudoso:'⚠ DUDOSO'};
+
+function analizarIA(){
+  const box = document.getElementById('iaResult');
+  box.classList.remove('hidden');
+  box.innerHTML = `<div class="ia-box">⏳ <b>IA:</b> procesando OCR y clasificación de la carpeta… <span class="spinner"></span></div>`;
+  setTimeout(()=>{
+    const filas = clasificados.map(c=>`<tr>
+      <td>${c.doc}</td><td>${c.tipo}</td>
+      <td>${c.conf!=='—'?c.conf+'%':'—'}</td>
+      <td>${c.estado==='ok'?'<span class="chip ok">✔ OK</span>':
+           c.estado==='vencido'?'<span class="chip warn">⚠ VENCIDO</span>':
+           '<span class="chip bad">✖ FALTA</span>'}</td></tr>`).join('');
+    box.innerHTML = `
+      <div class="ia-box">
+        <b>IA:</b> carpeta procesada. 6 documentos clasificados. Checklist aplicado: <b>Personal Médico</b>.<br>
+        Resultado: <b>83%</b> de cumplimiento · 1 documento vencido · 1 faltante.
+      </div>
+      <table style="margin-top:12px">
+        <tr><th>Documento</th><th>Clase detectada</th><th>Confianza</th><th>Estado</th></tr>
+        ${filas}
+      </table>
+      <div style="margin-top:12px">
+        <button class="gris" onclick="setView('checklist')">Ver checklist completo →</button>
+      </div>`;
+  }, 1200);
+}
+
+function generarActa(){
+  const btn = document.getElementById('btnActa');
+  const box = document.getElementById('actaBox');
+  btn.innerHTML = '⏳ Generando…';
+  btn.disabled = true;
+  setTimeout(()=>{
+    box.innerHTML = `
+    <div class="acta">
+      <h4>ACTA DE SUPERVISIÓN No. 2026-091</h4>
+      <b>Contrato:</b> OPS-2026-011 &nbsp;|&nbsp; <b>Contratista:</b> Ana M. Ríos &nbsp;|&nbsp; <b>Perfil:</b> Médico<br>
+      <b>Modalidad:</b> Por horas &nbsp;|&nbsp; <b>Período:</b> Septiembre 2026<br>
+      <b>% de ejecución:</b> 72% &nbsp;|&nbsp; <b>Valor a pagar:</b> $4.320.000<br>
+      <b>Actividades validadas:</b> Capacitación TB, Consulta externa<br>
+      <b>Observaciones IA:</b> 1 actividad reportada sin soporte (Informe mensual).<br>
+      <b>Validaciones:</b> Supervisor ☐ &nbsp; Jurídico ☐ &nbsp; Talento Humano ☐
+      <hr style="margin:12px 0;border:0;border-top:1px dashed var(--borde)">
+      <small>Documento prellenado por IA a partir del informe, los soportes y el % de ejecución. Editable y sujeto a validación humana.</small>
+    </div>
+    <div style="margin-top:12px">
+      <button class="verde" onclick="alert('Acta firmada y archivada en el expediente digital')">Firmar acta</button>
+      <button class="gris" onclick="alert('Acta exportada a PDF')">Exportar PDF</button>
+    </div>`;
+    btn.innerHTML = '🖊️ Generar de nuevo con IA';
+    btn.disabled = false;
+  }, 1200);
+}
+
+const renderHooks = {};
+
+document.querySelectorAll('#nav a').forEach(a=>{
+  a.addEventListener('click', ()=>setView(a.dataset.v));
+});
+setView('inicio');
+</script>
+</body>
+</html>

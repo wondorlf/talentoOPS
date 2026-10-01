@@ -1,0 +1,17 @@
+# Dependencias
+node_modules/
+vendor/
+
+# Entorno y secretos
+.env
+.env.*
+
+# Temporales y sistema
+*.tmp
+*.log
+Thumbs.db
+.DS_Store
+
+# Salidas de build
+dist/
+build/
