@@ -20,10 +20,10 @@ const CONTRATISTA: Mapa = {
 };
 
 const CONTRATO: Mapa = {
-  EN_PREPARACION: { label: "En preparación", variant: "neutral" },
+  BORRADOR: { label: "Borrador", variant: "neutral" },
   EN_EJECUCION: { label: "En ejecución", variant: "info" },
   SUSPENDIDO: { label: "Suspendido", variant: "orange" },
-  FINALIZADO: { label: "Finalizado", variant: "warning" },
+  TERMINADO: { label: "Terminado", variant: "warning" },
   LIQUIDADO: { label: "Liquidado", variant: "success" },
 };
 
@@ -38,24 +38,29 @@ const RADICACION: Mapa = {
 
 const INFORME: Mapa = {
   BORRADOR: { label: "Borrador", variant: "neutral" },
+  RADICADO: { label: "Radicado", variant: "info" },
   EN_REVISION: { label: "En revisión", variant: "warning" },
   VALIDADO: { label: "Validado", variant: "success" },
   RECHAZADO: { label: "Rechazado", variant: "danger" },
 };
 
+// El ciclo del cobro del DDL: se genera, se revisa, aprueba el supervisor,
+// la valida talento humano y finalmente se paga. RECHAZADA cubre la glosa.
 const COBRO: Mapa = {
-  BORRADOR: { label: "Borrador", variant: "neutral" },
-  RADICADA: { label: "Radicada", variant: "info" },
-  EN_VALIDACION: { label: "En validación", variant: "warning" },
+  GENERADA: { label: "Generada", variant: "neutral" },
+  EN_REVISION: { label: "En revisión", variant: "warning" },
+  APROBADA_SUPERVISOR: { label: "Aprobada por supervisor", variant: "info" },
+  VALIDADA: { label: "Validada", variant: "info" },
   PAGADA: { label: "Pagada", variant: "success" },
-  GLOSADA: { label: "Glosada", variant: "danger" },
+  RECHAZADA: { label: "Rechazada / glosada", variant: "danger" },
 };
 
 const ACTA: Mapa = {
   BORRADOR: { label: "Borrador", variant: "neutral" },
-  PENDIENTE_FIRMA: { label: "Pendiente de firma", variant: "warning" },
+  GENERADA_IA: { label: "Generada por IA", variant: "violet" },
+  EN_REVISION: { label: "En revisión", variant: "warning" },
   FIRMADA: { label: "Firmada", variant: "success" },
-  ANULADA: { label: "Anulada", variant: "danger" },
+  ARCHIVADA: { label: "Archivada", variant: "neutral" },
 };
 
 function resolver(estado: string, mapa: Mapa) {

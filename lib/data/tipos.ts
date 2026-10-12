@@ -1,7 +1,15 @@
 /**
- * Tipos de dominio — espejo de `entregable/db/schema.sql`.
- * Cuando se conecte Prisma, estos tipos se reemplazan por los generados
- * sin tocar la UI (la UI sólo importa desde aquí).
+ * DTO de dominio que consume la UI.
+ *
+ * Su forma es de **presentación**, no de base de datos: los identificadores son
+ * `string` (viajan por URL) y los campos denormalizados (`contratista`,
+ * `ejecucion`, `documentosFaltantes`) los calcula el repositorio.
+ *
+ * La traducción desde MariaDB vive en `lib/data/repositorio.ts`; estos tipos no
+ * dependen de Prisma, de modo que cambiar la capa de persistencia no toca la UI.
+ *
+ * Los valores de los enums son los mismos que los ENUM del DDL
+ * (`entregable/db/schema.sql`) y de `prisma/schema.prisma`.
  */
 
 export type Rol =
@@ -24,10 +32,10 @@ export type EstadoContratista =
 export type Modalidad = "HORAS" | "ACTIVIDADES" | "MONTO_FIJO";
 
 export type EstadoContrato =
-  | "EN_PREPARACION"
+  | "BORRADOR"
   | "EN_EJECUCION"
   | "SUSPENDIDO"
-  | "FINALIZADO"
+  | "TERMINADO"
   | "LIQUIDADO";
 
 export type EstadoDocumento =
@@ -45,13 +53,29 @@ export type EstadoRadicacion =
   | "APROBADA"
   | "DEVUELTA";
 
-export type EstadoInforme = "BORRADOR" | "EN_REVISION" | "VALIDADO" | "RECHAZADO";
+export type EstadoInforme =
+  | "BORRADOR"
+  | "RADICADO"
+  | "EN_REVISION"
+  | "VALIDADO"
+  | "RECHAZADO";
 
-export type EstadoCobro = "BORRADOR" | "RADICADA" | "EN_VALIDACION" | "PAGADA" | "GLOSADA";
+export type EstadoCobro =
+  | "GENERADA"
+  | "EN_REVISION"
+  | "APROBADA_SUPERVISOR"
+  | "VALIDADA"
+  | "PAGADA"
+  | "RECHAZADA";
 
-export type EstadoActa = "BORRADOR" | "PENDIENTE_FIRMA" | "FIRMADA" | "ANULADA";
+export type EstadoActa =
+  | "BORRADOR"
+  | "GENERADA_IA"
+  | "EN_REVISION"
+  | "FIRMADA"
+  | "ARCHIVADA";
 
-export type NivelAlerta = "INFO" | "ADVERTENCIA" | "CRITICA";
+export type SeveridadAlerta = "INFO" | "MEDIA" | "ALTA";
 
 export interface Contratista {
   id: string;
@@ -160,7 +184,7 @@ export interface Acta {
 
 export interface Alerta {
   id: string;
-  nivel: NivelAlerta;
+  severidad: SeveridadAlerta;
   titulo: string;
   detalle: string;
   fecha: string;

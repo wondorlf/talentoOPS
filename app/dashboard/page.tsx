@@ -27,14 +27,14 @@ import {
   listarKpis,
   listarRadicaciones,
 } from "@/lib/data/repositorio";
-import type { Alerta, Contrato, Kpi, Radicacion } from "@/lib/data/tipos";
+import type { Alerta, Contrato, Kpi, Radicacion, SeveridadAlerta } from "@/lib/data/tipos";
 import { formatDate, formatPercent, daysUntil } from "@/lib/format";
 
 const NIVEL = {
-  CRITICA: { icon: CircleAlert, tipo: "danger" as const, label: "Crítica" },
-  ADVERTENCIA: { icon: BellRing, tipo: "warning" as const, label: "Advertencia" },
+  ALTA: { icon: CircleAlert, tipo: "danger" as const, label: "Alta" },
+  MEDIA: { icon: BellRing, tipo: "warning" as const, label: "Media" },
   INFO: { icon: Info, tipo: "info" as const, label: "Información" },
-};
+} satisfies Record<SeveridadAlerta, { icon: typeof CircleAlert; tipo: "danger" | "warning" | "info"; label: string }>;
 
 export default function Panel() {
   const kpis = useDatos<Kpi[]>(["kpis"], listarKpis);
@@ -141,7 +141,7 @@ export default function Panel() {
               .filter((a) => !a.leida)
               .slice(0, 4)
               .map((a) => {
-                const nivel = NIVEL[a.nivel];
+                const nivel = NIVEL[a.severidad];
                 const Icon = nivel.icon;
                 return (
                   <div

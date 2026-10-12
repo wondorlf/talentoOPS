@@ -11,31 +11,31 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDatos, mensajeError } from "@/hooks/use-datos";
 import { listarAlertas } from "@/lib/data/repositorio";
-import type { Alerta, NivelAlerta } from "@/lib/data/tipos";
+import type { Alerta, SeveridadAlerta } from "@/lib/data/tipos";
 import { formatDate } from "@/lib/format";
 import { toast } from "sonner";
 
-const NIVELES = [
-  { valor: "TODOS", label: "Todos los niveles" },
-  { valor: "CRITICA", label: "Crítica" },
-  { valor: "ADVERTENCIA", label: "Advertencia" },
+const SEVERIDADES = [
+  { valor: "TODOS", label: "Todas las severidades" },
+  { valor: "ALTA", label: "Alta" },
+  { valor: "MEDIA", label: "Media" },
   { valor: "INFO", label: "Información" },
 ];
 
 const ESTILO = {
-  CRITICA: {
+  ALTA: {
     icon: CircleAlert,
     wrap: "border-red-200 bg-red-50",
     iconColor: "text-red-600",
     variante: "danger" as const,
-    label: "Crítica",
+    label: "Alta",
   },
-  ADVERTENCIA: {
+  MEDIA: {
     icon: BellRing,
     wrap: "border-amber-200 bg-amber-50",
     iconColor: "text-amber-600",
     variante: "warning" as const,
-    label: "Advertencia",
+    label: "Media",
   },
   INFO: {
     icon: Info,
@@ -44,24 +44,24 @@ const ESTILO = {
     variante: "info" as const,
     label: "Información",
   },
-} satisfies Record<NivelAlerta, object>;
+} satisfies Record<SeveridadAlerta, object>;
 
 export default function Alertas() {
   const { data, isLoading, isError, error, refetch } = useDatos<Alerta[]>(
     ["alertas"],
     listarAlertas,
   );
-  const [nivel, setNivel] = useState("TODOS");
+  const [severidad, setSeveridad] = useState("TODOS");
   const [busqueda, setBusqueda] = useState("");
 
   const filas = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
     return (data ?? []).filter(
       (a) =>
-        (nivel === "TODOS" || a.nivel === nivel) &&
+        (severidad === "TODOS" || a.severidad === severidad) &&
         (!q || a.titulo.toLowerCase().includes(q) || a.detalle.toLowerCase().includes(q)),
     );
-  }, [data, nivel, busqueda]);
+  }, [data, severidad, busqueda]);
 
   return (
     <>
@@ -89,12 +89,12 @@ export default function Alertas() {
             className="sm:max-w-sm"
           />
           <Select
-            value={nivel}
-            onChange={(e) => setNivel(e.target.value)}
-            aria-label="Filtrar por nivel"
+            value={severidad}
+            onChange={(e) => setSeveridad(e.target.value)}
+            aria-label="Filtrar por severidad"
             className="sm:w-56"
           >
-            {NIVELES.map((n) => (
+            {SEVERIDADES.map((n) => (
               <option key={n.valor} value={n.valor}>
                 {n.label}
               </option>
@@ -123,12 +123,12 @@ export default function Alertas() {
             <EmptyState
               icon={BellRing}
               title="Sin alertas para ese filtro"
-              description="Todo en orden. Cambia el nivel o la búsqueda para revisar otros registros."
+              description="Todo en orden. Cambia la severidad o la búsqueda para revisar otros registros."
               action={
                 <Button
                   variant="secondary"
                   onClick={() => {
-                    setNivel("TODOS");
+                    setSeveridad("TODOS");
                     setBusqueda("");
                   }}
                 >
@@ -139,7 +139,7 @@ export default function Alertas() {
           )}
 
           {filas.map((a) => {
-            const estilo = ESTILO[a.nivel];
+            const estilo = ESTILO[a.severidad];
             const Icon = estilo.icon;
             return (
               <article
