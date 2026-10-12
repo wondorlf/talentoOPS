@@ -728,7 +728,7 @@ async function main() {
       contenido:
         "Se deja constancia de la ejecucion del 60% de las actividades del contrato OPS-2026-001 durante el periodo de agosto de 2026.",
       observaciones:
-        "Se allega planilla de seguridad social No. 2026-08-0001234 del mes de agosto de 2026, validada por disposicion del articulo 244 de la Ley 1955 de 2019.",
+        "Sin observaciones. Se deja constancia de que el contratista se encuentra a paz y salvo con la E.S.E.",
       firmas: [
         { orden: 1, nombre: "Milayev Gonzalez Rodriguez", cargo: "Gerente" },
         { orden: 2, nombre: "Jorge Luis Montiel Sterling", cargo: "Contratista" },
