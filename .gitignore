@@ -5,6 +5,7 @@ vendor/
 # Entorno y secretos
 .env
 .env.*
+!.env.example
 
 # Temporales y sistema
 *.tmp
@@ -12,6 +13,20 @@ vendor/
 Thumbs.db
 .DS_Store
 
+# Temporales de Office (propietario de archivo abierto)
+~$*
+
 # Salidas de build
 dist/
 build/
+.next/
+out/
+tsconfig.tsbuildinfo
+*.tsbuildinfo
+
+# Prisma
+prisma/*.db
+
+# Oficio / generación de documentos
+__pycache__/
+*.pyc

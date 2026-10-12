@@ -1,0 +1,355 @@
+// TalentoOPS IA — Esquema Prisma (MariaDB 11)
+// Espejo de `entregable/db/schema.sql`.
+//
+// Estado: diseño. La app corre hoy sobre `lib/data/repositorio.ts` (semilla en
+// memoria); al conectar MariaDB sólo se reimplementan esos métodos con Prisma.
+//
+//   npx prisma generate   # genera el cliente
+//   npx prisma db push    # sincroniza el esquema (requiere DATABASE_URL)
+//   npm run db:seed       # carga roles, tipos de personal y checklists
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum EstadoContratista {
+  EN_VERIFICACION
+  APROBADO
+  RECHAZADO
+  INACTIVO
+}
+
+enum EstadoContrato {
+  EN_PREPARACION
+  EN_EJECUCION
+  SUSPENDIDO
+  FINALIZADO
+  LIQUIDADO
+}
+
+enum Modalidad {
+  HORAS
+  ACTIVIDADES
+  MONTO_FIJO
+}
+
+enum EstadoDocumento {
+  PENDIENTE
+  VALIDADO
+  RECHAZADO
+  VENCIDO
+  ILEGIBLE
+}
+
+enum EstadoRadicacion {
+  RADICADA
+  EN_ANALISIS_IA
+  CON_FALTANTES
+  COMPLETA
+  APROBADA
+  DEVUELTA
+}
+
+enum EstadoInforme {
+  BORRADOR
+  EN_REVISION
+  VALIDADO
+  RECHAZADO
+}
+
+enum EstadoCobro {
+  BORRADOR
+  RADICADA
+  EN_VALIDACION
+  PAGADA
+  GLOSADA
+}
+
+enum EstadoActa {
+  BORRADOR
+  PENDIENTE_FIRMA
+  FIRMADA
+  ANULADA
+}
+
+enum NivelAlerta {
+  INFO
+  ADVERTENCIA
+  CRITICA
+}
+
+enum TipoPersonalCodigo {
+  MEDICO
+  ASISTENCIAL
+  ADMINISTRATIVO
+}
+
+model Rol {
+  id       Int      @id @default(autoincrement())
+  codigo   String   @unique @db.VarChar(40)
+  nombre   String   @db.VarChar(80)
+  activo   Boolean  @default(true)
+  usuarios UsuarioRol[]
+}
+
+model Usuario {
+  id           Int           @id @default(autoincrement())
+  nombres      String        @db.VarChar(120)
+  apellidos    String        @db.VarChar(120)
+  email        String        @unique @db.VarChar(160)
+  documento    String        @unique @db.VarChar(30)
+  passwordHash String        @db.VarChar(255)
+  activo       Boolean       @default(true)
+  creadoEn     DateTime      @default(now()) @map("creado_en")
+  actualizadoEn DateTime     @updatedAt @map("actualizado_en")
+  roles        UsuarioRol[]
+  auditorias   Auditoria[]   @relation("AuditoriaUsuario")
+
+  @@map("usuarios")
+}
+
+model UsuarioRol {
+  usuarioId Int @map("usuario_id")
+  rolId     Int @map("rol_id")
+  usuario   Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  rol       Rol     @relation(fields: [rolId], references: [id])
+
+  @@id([usuarioId, rolId])
+  @@map("usuario_rol")
+}
+
+model TipoPersonal {
+  id          Int      @id @default(autoincrement())
+  codigo      TipoPersonalCodigo @unique
+  nombre      String   @db.VarChar(80)
+  descripcion String?  @db.VarChar(255)
+  contratistas Contratista[]
+  checklists  Checklist[]
+}
+
+model Contratista {
+  id             Int              @id @default(autoincrement())
+  usuarioId      Int?             @map("usuario_id")
+  tipoPersonalId Int              @map("tipo_personal_id")
+  nombres        String           @db.VarChar(120)
+  apellidos      String           @db.VarChar(120)
+  documento      String           @unique @db.VarChar(30)
+  profesion      String?          @db.VarChar(120)
+  especialidad   String?          @db.VarChar(120)
+  telefono       String?          @db.VarChar(40)
+  email          String?          @db.VarChar(160)
+  estado         EstadoContratista @default(EN_VERIFICACION)
+  activo         Boolean          @default(true)
+  creadoEn       DateTime         @default(now()) @map("creado_en")
+  actualizadoEn  DateTime         @updatedAt @map("actualizado_en")
+  tipoPersonal   TipoPersonal     @relation(fields: [tipoPersonalId], references: [id])
+  documentos     ContratistaDocumento[]
+  contratos      Contrato[]
+  radicaciones   Radicacion[]
+
+  @@map("contratistas")
+}
+
+model ContratistaDocumento {
+  id              Int            @id @default(autoincrement())
+  contratistaId   Int            @map("contratista_id")
+  tipoDocumento   String         @map("tipo_documento") @db.VarChar(60)
+  archivoUrl      String         @map("archivo_url") @db.VarChar(500)
+  fechaExpedicion DateTime?      @map("fecha_expedicion") @db.Date
+  fechaVencimiento DateTime?     @map("fecha_vencimiento") @db.Date
+  iaConfianza     Decimal?       @map("ia_confianza") @db.Decimal(5, 2)
+  iaTextoExtraido String?        @map("ia_texto_extraido") @db.LongText
+  estado          EstadoDocumento @default(PENDIENTE)
+  contratista     Contratista    @relation(fields: [contratistaId], references: [id], onDelete: Cascade)
+
+  @@map("contratista_documento")
+}
+
+model Checklist {
+  id             Int             @id @default(autoincrement())
+  tipoPersonalId Int             @map("tipo_personal_id")
+  nombre         String          @db.VarChar(160)
+  modalidad      String          @default("TODAS") @db.VarChar(20)
+  activo         Boolean         @default(true)
+  tipoPersonal   TipoPersonal    @relation(fields: [tipoPersonalId], references: [id])
+  items          ChecklistItem[]
+  evaluaciones   ChecklistEvaluacion[]
+
+  @@map("checklists")
+}
+
+model ChecklistItem {
+  id                  Int       @id @default(autoincrement())
+  checklistId         Int       @map("checklist_id")
+  orden               Int
+  nombre              String    @db.VarChar(160)
+  documentoEsperado   String    @map("documento_esperado") @db.VarChar(60)
+  obligatorio         Boolean   @default(true)
+  requiereVencimiento Boolean   @default(false) @map("requiere_vencimiento")
+  checklist           Checklist @relation(fields: [checklistId], references: [id], onDelete: Cascade)
+
+  @@map("checklist_item")
+}
+
+model ChecklistEvaluacion {
+  id           Int      @id @default(autoincrement())
+  checklistId  Int      @map("checklist_id")
+  radicacionId Int      @map("radicacion_id")
+  creadoEn     DateTime @default(now()) @map("creado_en")
+  checklist    Checklist @relation(fields: [checklistId], references: [id])
+  resultados   ChecklistResultado[]
+
+  @@map("checklist_evaluacion")
+}
+
+model ChecklistResultado {
+  id             Int               @id @default(autoincrement())
+  evaluacionId   Int               @map("evaluacion_id")
+  documentoEsperado String        @map("documento_esperado") @db.VarChar(60)
+  estado         EstadoDocumento   @default(PENDIENTE)
+  observacion    String?           @db.VarChar(500)
+  vencimiento    DateTime?         @db.Date
+  evaluacion     ChecklistEvaluacion @relation(fields: [evaluacionId], references: [id], onDelete: Cascade)
+
+  @@map("checklist_resultado")
+}
+
+model Radicacion {
+  id                 Int              @id @default(autoincrement())
+  radicado           String           @unique @db.VarChar(40)
+  contratistaId      Int              @map("contratista_id")
+  estado             EstadoRadicacion @default(RADICADA)
+  documentosDetectados Int            @default(0) @map("documentos_detectados")
+  confianzaPromedio  Decimal?         @map("confianza_promedio") @db.Decimal(5, 2)
+  creadoEn           DateTime         @default(now()) @map("creado_en")
+  contratista        Contratista      @relation(fields: [contratistaId], references: [id])
+  evaluaciones       ChecklistEvaluacion[]
+
+  @@map("radicaciones")
+}
+
+model Contrato {
+  id               Int            @id @default(autoincrement())
+  numero           String         @unique @db.VarChar(40)
+  contratistaId    Int            @map("contratista_id")
+  modalidad        Modalidad
+  estado           EstadoContrato @default(EN_PREPARACION)
+  dependencia      String         @db.VarChar(120)
+  supervisor       String         @db.VarChar(160)
+  valorMensual     Decimal        @map("valor_mensual") @db.Decimal(14, 2)
+  valorTotal       Decimal        @map("valor_total") @db.Decimal(14, 2)
+  inicio           DateTime       @db.Date
+  fin              DateTime       @db.Date
+  creadoEn         DateTime       @default(now()) @map("creado_en")
+  contratista      Contratista    @relation(fields: [contratistaId], references: [id])
+  actividades      ContratoActividad[]
+  informes         Informe[]
+  cuentasCobro     CuentaCobro[]
+  actas            Acta[]
+
+  @@map("contratos")
+}
+
+model ContratoActividad {
+  id            Int      @id @default(autoincrement())
+  contratoId    Int      @map("contrato_id")
+  orden         Int
+  nombre        String   @db.VarChar(240)
+  fechaProgramada DateTime? @map("fecha_programada") @db.Date
+  valor         Decimal  @db.Decimal(14, 2)
+  estado        String   @default("PENDIENTE") @db.VarChar(30)
+  contrato      Contrato @relation(fields: [contratoId], references: [id], onDelete: Cascade)
+
+  @@map("contrato_actividad")
+}
+
+model Informe {
+  id          Int           @id @default(autoincrement())
+  numero      String        @unique @db.VarChar(40)
+  contratoId  Int           @map("contrato_id")
+  periodo     String        @db.VarChar(40)
+  estado      EstadoInforme @default(BORRADOR)
+  soportes    Int           @default(0)
+  ejecucion   Decimal       @db.Decimal(5, 2)
+  valor       Decimal       @db.Decimal(14, 2)
+  creadoEn    DateTime      @default(now()) @map("creado_en")
+  contrato    Contrato      @relation(fields: [contratoId], references: [id])
+  cuentasCobro CuentaCobro[]
+
+  @@map("informes")
+}
+
+model CuentaCobro {
+  id         Int         @id @default(autoincrement())
+  numero     String      @unique @db.VarChar(40)
+  informeId  Int?        @map("informe_id")
+  contratoId Int         @map("contrato_id")
+  tipo       String      @default("PARCIAL") @db.VarChar(12)
+  valor      Decimal     @db.Decimal(14, 2)
+  estado     EstadoCobro @default(BORRADOR)
+  creadoEn   DateTime    @default(now()) @map("creado_en")
+  informe    Informe?    @relation(fields: [informeId], references: [id])
+  contrato   Contrato    @relation(fields: [contratoId], references: [id])
+
+  @@map("cuentas_cobro")
+}
+
+model Acta {
+  id         Int        @id @default(autoincrement())
+  numero     String     @unique @db.VarChar(40)
+  contratoId Int        @map("contrato_id")
+  tipo       String     @default("PARCIAL") @db.VarChar(12)
+  estado     EstadoActa @default(BORRADOR)
+  ejecucion  Decimal    @db.Decimal(5, 2)
+  valor      Decimal    @db.Decimal(14, 2)
+  borradorIA Boolean    @default(false) @map("borrador_ia")
+  contenido  String?    @db.LongText
+  creadoEn   DateTime   @default(now()) @map("creado_en")
+  contrato   Contrato   @relation(fields: [contratoId], references: [id])
+  validaciones ActaValidacion[]
+
+  @@map("actas")
+}
+
+model ActaValidacion {
+  id       Int      @id @default(autoincrement())
+  actaId   Int      @map("acta_id")
+  rol      String   @db.VarChar(40)
+  estado   String   @default("PENDIENTE") @db.VarChar(20)
+  firma    String?  @db.VarChar(160)
+  fecha    DateTime? @map("fecha")
+  acta     Acta     @relation(fields: [actaId], references: [id], onDelete: Cascade)
+
+  @@map("acta_validacion")
+}
+
+model Alerta {
+  id       Int         @id @default(autoincrement())
+  nivel    NivelAlerta @default(INFO)
+  titulo   String      @db.VarChar(200)
+  detalle  String      @db.VarChar(600)
+  entidad  String      @db.VarChar(60)
+  fecha    DateTime    @default(now())
+  leida    Boolean     @default(false)
+
+  @@map("alertas")
+}
+
+model Auditoria {
+  id        Int      @id @default(autoincrement())
+  usuarioId Int      @map("usuario_id")
+  entidad   String   @db.VarChar(60)
+  entidadId String?  @map("entidad_id") @db.VarChar(60)
+  accion    String   @db.VarChar(40)
+  anterior  String?  @db.Text
+  nuevo     String?  @db.Text
+  creadoEn  DateTime @default(now()) @map("creado_en")
+  usuario   Usuario  @relation("AuditoriaUsuario", fields: [usuarioId], references: [id])
+
+  @@map("auditoria")
+}

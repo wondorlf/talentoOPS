@@ -1,5 +1,14 @@
 # TalentoOPS IA — Plan de desarrollo
 
+> **⚠️ Documento histórico (v1 · 30/09/2026).** Este plan fue el diseño inicial del proyecto.
+> Se conserva **sin modificar** como registro académico del reto.
+>
+> - La **arquitectura implementada** (v2) difiere en API, acceso a datos, auth y cola de
+>   trabajos: ver `Documentacion_Proyecto.md` §6 y `../../docs/ARQUITECTURA.md`.
+> - La documentación **actualizada** vive en `../../docs/`.
+> - El **modelo de datos y los checklists** de este plan sí se conservaron sin cambios y son
+>   la base de `../../prisma/schema.prisma`.
+
 **Caso:** automatización del ciclo precontractual, contractual y poscontractual del talento humano
 por contratos de prestación de servicios (OPS) — **Hospital de Tauramena, Casanare**.
 **Stack objetivo:** **Node.js + MariaDB** (preferencia del equipo).

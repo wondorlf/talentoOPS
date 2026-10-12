@@ -1,0 +1,108 @@
+import { Badge, type BadgeProps } from "@/components/ui/badge";
+import type {
+  EstadoActa,
+  EstadoCobro,
+  EstadoContratista,
+  EstadoContrato,
+  EstadoInforme,
+  EstadoRadicacion,
+} from "@/lib/data/tipos";
+
+type Mapa = Record<string, { label: string; variant: NonNullable<BadgeProps["variant"]> }>;
+
+/** Todos los estados de dominio → badge. Si un estado no está, se cae a `neutral`. */
+
+const CONTRATISTA: Mapa = {
+  EN_VERIFICACION: { label: "En verificación", variant: "warning" },
+  APROBADO: { label: "Aprobado", variant: "success" },
+  RECHAZADO: { label: "Rechazado", variant: "danger" },
+  INACTIVO: { label: "Inactivo", variant: "neutral" },
+};
+
+const CONTRATO: Mapa = {
+  EN_PREPARACION: { label: "En preparación", variant: "neutral" },
+  EN_EJECUCION: { label: "En ejecución", variant: "info" },
+  SUSPENDIDO: { label: "Suspendido", variant: "orange" },
+  FINALIZADO: { label: "Finalizado", variant: "warning" },
+  LIQUIDADO: { label: "Liquidado", variant: "success" },
+};
+
+const RADICACION: Mapa = {
+  RADICADA: { label: "Radicada", variant: "neutral" },
+  EN_ANALISIS_IA: { label: "Analizando con IA", variant: "violet" },
+  CON_FALTANTES: { label: "Con faltantes", variant: "danger" },
+  COMPLETA: { label: "Completa", variant: "success" },
+  APROBADA: { label: "Aprobada", variant: "success" },
+  DEVUELTA: { label: "Devuelta", variant: "warning" },
+};
+
+const INFORME: Mapa = {
+  BORRADOR: { label: "Borrador", variant: "neutral" },
+  EN_REVISION: { label: "En revisión", variant: "warning" },
+  VALIDADO: { label: "Validado", variant: "success" },
+  RECHAZADO: { label: "Rechazado", variant: "danger" },
+};
+
+const COBRO: Mapa = {
+  BORRADOR: { label: "Borrador", variant: "neutral" },
+  RADICADA: { label: "Radicada", variant: "info" },
+  EN_VALIDACION: { label: "En validación", variant: "warning" },
+  PAGADA: { label: "Pagada", variant: "success" },
+  GLOSADA: { label: "Glosada", variant: "danger" },
+};
+
+const ACTA: Mapa = {
+  BORRADOR: { label: "Borrador", variant: "neutral" },
+  PENDIENTE_FIRMA: { label: "Pendiente de firma", variant: "warning" },
+  FIRMADA: { label: "Firmada", variant: "success" },
+  ANULADA: { label: "Anulada", variant: "danger" },
+};
+
+function resolver(estado: string, mapa: Mapa) {
+  return mapa[estado] ?? { label: estado, variant: "neutral" as const };
+}
+
+export function EstadoContratistaBadge({ estado }: { estado: EstadoContratista }) {
+  const { label, variant } = resolver(estado, CONTRATISTA);
+  return <Badge variant={variant}>{label}</Badge>;
+}
+
+export function EstadoContratoBadge({ estado }: { estado: EstadoContrato }) {
+  const { label, variant } = resolver(estado, CONTRATO);
+  return <Badge variant={variant}>{label}</Badge>;
+}
+
+export function EstadoRadicacionBadge({ estado }: { estado: EstadoRadicacion }) {
+  const { label, variant } = resolver(estado, RADICACION);
+  return <Badge variant={variant}>{label}</Badge>;
+}
+
+export function EstadoInformeBadge({ estado }: { estado: EstadoInforme }) {
+  const { label, variant } = resolver(estado, INFORME);
+  return <Badge variant={variant}>{label}</Badge>;
+}
+
+export function EstadoCobroBadge({ estado }: { estado: EstadoCobro }) {
+  const { label, variant } = resolver(estado, COBRO);
+  return <Badge variant={variant}>{label}</Badge>;
+}
+
+export function EstadoActaBadge({ estado }: { estado: EstadoActa }) {
+  const { label, variant } = resolver(estado, ACTA);
+  return <Badge variant={variant}>{label}</Badge>;
+}
+
+/** Badge de modalidad de contrato: categoría, no estado → tono violeta/sky. */
+export function ModalidadBadge({ modalidad }: { modalidad: string }) {
+  const label =
+    modalidad === "HORAS" ? "Por horas" : modalidad === "ACTIVIDADES" ? "Por actividades" : "Monto fijo";
+  return <Badge variant="violet">{label}</Badge>;
+}
+
+/** Badge de tipo de personal. */
+export function TipoPersonalBadge({ tipo }: { tipo: string }) {
+  const label =
+    tipo === "MEDICO" ? "Médico" : tipo === "ASISTENCIAL" ? "Asistencial" : "Administrativo";
+  const variant = tipo === "MEDICO" ? "info" : tipo === "ASISTENCIAL" ? "success" : "neutral";
+  return <Badge variant={variant} size="sm">{label}</Badge>;
+}
