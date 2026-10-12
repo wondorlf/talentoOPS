@@ -4,6 +4,18 @@ import type { Rol } from "@/lib/data/tipos";
 
 export const SESION_COOKIE = "talentops_sesion";
 
+/**
+ * `secure` sólo cuando realmente hay HTTPS delante.
+ *
+ * Las apps EGAN se despliegan con PM2 sobre IP (LAN/Tailscale) y puerto
+ * arbitrario, sin TLS. Marcar `secure: true` en esas condiciones hace que el
+ * navegador **rechace la cookie y el login deje de funcionar por completo**.
+ * Por eso se deriva de `APP_URL`, igual que en EGAN-RX.
+ */
+export const HAY_HTTPS =
+  process.env.NODE_ENV === "production" &&
+  (process.env.APP_URL ?? "").startsWith("https://");
+
 export interface Sesion {
   nombre: string;
   email: string;
@@ -21,7 +33,7 @@ export async function crearSesion(sesion: Sesion) {
   store.set(SESION_COOKIE, JSON.stringify(sesion), {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: HAY_HTTPS,
     path: "/",
     maxAge: DURACION_SEGUNDOS,
   });
