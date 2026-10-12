@@ -1,4 +1,4 @@
-# EGAN Design System — v1.0
+# EGAN Design System — v1.1
 
 > **Documento base de referencia para todos los proyectos EGAN.**
 > Fuente canónica de verdad sobre colores, tipografía, espaciado, composición, componentes y estados.
@@ -672,3 +672,137 @@ Mínimo y funcional. `tw-animate-css` provee `animate-in fade-in …`.
 | Navegación por rol | `lib/navigation.ts` |
 | Helpers de formato | `lib/format.ts` |
 | Números de versión de este documento | `docs/design-system/CHANGELOG.md` |
+
+---
+
+## 14. Seguridad (20 controles, por nivel de riesgo)
+
+Los 20 controles son **obligatorios**, pero no todos se pueden activar hoy. La
+infraestructura real de EGAN es **PM2 + `next start` sobre IP, sin proxy
+inverso y sin TLS** (§14.2), así que aplicarlos a ciegas **rompe producción**.
+
+Se publican por eso en tres niveles. El nivel define **cuándo** se aplica, no
+si es opcional: los tres son la meta.
+
+### 14.1 Nivel A — obligatorio siempre (sin dependencia de infraestructura)
+
+Se aplican desde el primer commit de cualquier app nueva. No rompen nada.
+
+| # | Control | Regla concreta en el stack EGAN |
+|---|---|---|
+| 1 | Ocultar API keys | Ningún secreto en el código. Todo en `.env.local` (gitignored) o en las variables de PM2. **Nunca** en cliente ni en el repo. |
+| 2 | Eliminar secretos de Git | `.gitignore` con `.env` / `.env.*` y `!.env.example`. Commit de ejemplo sólo con placeholders. Rotación obligatoria si algo se cuela. |
+| 4 | BD no expuesta al cliente | El cliente **nunca** habla con la base de datos. Acceso sólo desde servidor (Route Handlers / Server Components / Prisma). Sin credenciales en `NEXT_PUBLIC_*`. |
+| 11 | Hashear contraseñas | **Argon2id** — ver §14.4. **Prohibido bcrypt en código nuevo.** |
+| 13 | Parametrizar queries | Prisma/ORM por defecto. Si hay SQL crudo, usar `$queryRawUnsafe` **nunca** con interpolación de entrada del usuario. |
+| 14 | Validar inputs | `zod` en toda escritura que llegue del cliente. Rechazar por tipo y por rango; **no** confiar en el `type` del input HTML. |
+| 20 | Escanear dependencias | `npm audit` en la revisión. Parche **selectivo**, nunca `npm audit fix --force` (sube majors y rompe el build). |
+
+### 14.2 Nivel B — sólo con TLS, dominio y proxy delante
+
+| # | Control | Por qué no puede aplicarse hoy | Requisito previo |
+|---|---|---|---|
+| 3 | Protección contra bots | reCAPTCHA necesita internet y dominio. En intranet por IP **fallaría y bloquearía el login**. | Dominio + salida a internet, o usar honeypot (sin captcha). |
+| 7 | Forzar autenticación | Un middleware global **tapa las páginas públicas** (login, reset, formularios). | Lista explícita de rutas públicas por app. |
+| 9 | Bloquear manipulación de campos | Validación estricta rechaza envíos legítimos (campos de más, enums viejos ya en uso). | Desplegar primero en **modo reportar**, pasar a rechazar después. |
+| 10 | Proteger cookies (`secure`) | `Secure` con HTTP real hace que el navegador **rechace la cookie y el login deje de funcionar**. | Derivar el flag de `APP_URL`, nunca de `NODE_ENV` (§14.5). |
+| 12 | Rate limiting | Sin proxy, **todos los usuarios comparten la IP**. El límite por IP bloquea a todos a la vez. | Proxy inverso con IP real por usuario, o límite por sesión. |
+| 15 | Sanitizar contenido | Puede borrar formato legítimo del texto enriquecido que el personal ya usa. | Migrar plantillas existentes y revisar casos reales. |
+| 16 | Restringir archivos subidos | Apretar tipos/tamaños **rechaza PDFs escaneados grandes** que sí son válidos. | Muestreo real de documentos del hospital antes de fijar límites. |
+| 17 | Devolver sólo datos autorizados | Si la API deja de enviar campos que el front lee, **rompe en runtime, no en build**. | Inventario de qué consume cada pantalla. |
+| 18 | Security headers | **HSTS atasca el dominio a HTTPS y no se recupera al revertir**. CSP rompe scripts inline y CDN. | Dominio con TLS y una ronda de pruebas de CSP en `Report-Only`. |
+| 19 | Forzar HTTPS | **No existe certificado para una IP.** Rompería el 100% del acceso actual. | Certificado o túnel con dominio. |
+
+### 14.3 Nivel C — rediseño, no parche
+
+| # | Control | Por qué | Qué exige |
+|---|---|---|---|
+| 5 | Row-Level Security | Ninguna app tiene modelo de ámbito/tenant. Un filtro mal condicionado = **los usuarios no ven nada**. | Agregar columna de ámbito, decidir el default y reindexar. |
+| 6 | Encriptar datos sensibles | Cifrar columnas existentes **rompe índices y todo `WHERE`/`ORDER BY`** sobre ellas. | Plan de migración por fases + reindexado + descifrado en la capa de acceso. |
+| 8 | Restringir acceso a registros | Puede cortar flujos donde un rol lee registros que "no debería" pero necesita para operar. | Mapeo funcional previo con los usuarios. |
+
+### 14.4 Hasheo de contraseñas: Argon2id
+
+**Parámetros obligatorios (OWASP Password Storage Cheat Sheet):**
+
+| Parámetro | Valor |
+|---|---|
+| Variante | **Argon2id** |
+| `memoryCost` (m) | **19456** KiB (19 MiB) |
+| `timeCost` (t) | **2** |
+| `parallelism` (p) | **1** |
+
+- Paquete: **`@node-rs/argon2`** — binarios precompilados (incluye `win32-x64-msvc`),
+  sin node-gyp ni compilación en el servidor.
+- **bcrypt queda prohibido en código nuevo.** OWASP lo relega a sistemas legados
+  donde Argon2 no está disponible. Ya existe implementación en `lib/seguridad/password.ts`
+  (talentoOPS), con `necesitaRehash()` para migrar transparente en el login.
+- **Rechazar también:** SHA-256/512 solo, MD5, `crypto.createHash`, contraseñas en claro,
+  y cualquier hasheo casero.
+- El salt lo genera la librería y viaja dentro del hash. No gestionarlo a mano.
+
+**Migración de apps con bcrypt:** no se puede comparar un hash bcrypt con Argon2.
+Se migra **re-hasheando en el login**: se verifica con el algoritmo viejo, y si
+coincide se guarda el hash Argon2 nuevo. El usuario no nota nada. Si no se puede
+hacer así, reseteo de contraseña.
+
+### 14.5 Patrón de cookie seguro (compatible con acceso por IP)
+
+> **El acceso por IP sobre HTTP es un requisito de EGAN**, no un descuido: muchas
+> apps se usan sólo en la red local, sin dominio. El patrón debe permitir ambas
+> cosas.
+
+```ts
+// Derivar SIEMPRE de la URL pública, nunca de NODE_ENV.
+export const HAY_HTTPS =
+  process.env.NODE_ENV === "production" &&
+  (process.env.APP_URL ?? "").startsWith("https://");
+
+store.set(COOKIE, valor, { httpOnly: true, sameSite: "lax", secure: HAY_HTTPS, path: "/" });
+```
+
+`secure: NODE_ENV === "production"` **es incorrecto**: con `npm run build && npm start`
+sobre IP y HTTP, el navegador descarta la cookie y el login no funciona. Lo tenían
+`egan-soporte` y `talentoOPS`; corregido en `lib/sesion.ts`.
+
+### 14.6 Evidencia: por qué el tiering y no una regla absoluta
+
+Diagnóstico hecho sobre el parque real de EGAN (12 apps Next.js, 2026-10):
+
+| Hecho | Detalle |
+|---|---|
+| Runtime | PM2 (`ecosystem.config`) + `next start` |
+| Proxy inverso | **No hay** — nada escuchando en 80/443 |
+| TLS | **No hay** |
+| Acceso | IP directa con puerto: `192.168.1.196:1991`, `190.14.232.222:1207`, `localhost:1025` |
+| Red | **Tailscale** activo (red privada) |
+| Excepción | Solo `egan-soporte` vía `https://egan.kozow.com:2026` (túnel con dominio) |
+| Cabeceras de seguridad | **Ninguna app las tiene** |
+| Secretos en Git | **Ningún `.env` rastreado** (bien). Excepción: `mikrotik` con llaves de VPN en el historial. |
+| Verificación de contraseña real | **Solo `egan-docs`**. El resto sólo hashea en seeds. |
+
+Si los 20 controles se publicaran como innegociables absolutos y alguien los
+aplicara, caería producción en varias apps.
+
+### 14.7 Checklist por app (antes de ponerla en producción)
+
+**Siempre (Nivel A):**
+- [ ] Sin secretos en el código ni en el repo; `.env.example` con placeholders.
+- [ ] Sin credenciales de BD en `NEXT_PUBLIC_*`.
+- [ ] Contraseñas con Argon2id (19 MiB, t=2, p=1).
+- [ ] Sin SQL crudo con interpolación de entrada.
+- [ ] `zod` validando toda escritura del cliente.
+- [ ] `npm audit` revisado; parche selectivo.
+
+**Sólo si hay TLS/dominio/proxy (Nivel B):**
+- [ ] `secure` de la cookie derivado de `APP_URL`.
+- [ ] HSTS y CSP probados primero en `Report-Only`.
+- [ ] Rate limiting por sesión o por IP real del proxy.
+- [ ] Páginas públicas declaradas en el middleware.
+- [ ] Validación en modo reportar antes de pasar a rechazar.
+- [ ] Límites de archivo fijados con documentos reales.
+
+**Antes de tocar datos existentes (Nivel C):**
+- [ ] RLS: modelo de ámbito definido y default probado.
+- [ ] Cifrado: plan de migración, reindexado y lectura en la capa de acceso.
+- [ ] Acceso a registros: mapeo funcional hecho con los usuarios.

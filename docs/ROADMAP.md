@@ -41,8 +41,12 @@ Prioridad por valor al usuario.
 | 6 | **Auditoría de escritura** en todas las acciones | Obligatorio para auditoría pública. |
 
 > **Documentación pendiente en esta fase:** publicar el **SRS v1.1** con el stack corregido,
-> la columna de estado de los RF/RNF y los 7 controles de seguridad. El plan está en
-> [`SRS_DELTA.md`](./SRS_DELTA.md) §6.
+> la columna de estado de los RF/RNF y los 20 controles de seguridad tierados. El plan está en
+> [`SRS_DELTA.md`](./SRS_DELTA.md) §6; la referencia de seguridad es **§14 del EGAN Design System**.
+>
+> Al conectar la base de datos hay que pasar la **checklist de seguridad Nivel A**
+> (§14.7 del design system): Argon2id, sin secretos en el repo, sin SQL crudo,
+> `zod` en toda escritura y `npm audit` revisado.
 
 ---
 

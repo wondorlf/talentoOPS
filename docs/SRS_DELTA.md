@@ -71,21 +71,35 @@ El SRS describía el stack del plan original (`entregable/docs/Plan_Desarrollo_N
 ## 4. Requisitos de seguridad que deben quedar explícitos en v1.1
 
 El SRS declara el principio general («la IA sugiere, el humano aprueba») pero no todos sus
-controles. En v1.1 conviene dejarlos escritos:
+controles. La referencia canónica es ahora **§14 del EGAN Design System** (v1.1), que
+publica **20 controles tierados por nivel de riesgo**:
 
-1. **Cifrado de contraseñas con argon2id** (módulo `@node-rs/argon2`).
-2. **Rate limiting** en los endpoints de autenticación.
-3. **Cookie de sesión httpOnly + SameSite=Lax + Secure**, 8 h de duración.
-4. **CSRF** en las escrituras.
-5. **Guard de rol por ruta** (hoy el rol sólo filtra la navegación; una URL no autorizada
-   responde y muestra el módulo).
-6. **Auditoría de escritura** en todas las acciones sobre entidades sensibles
+- **Nivel A (obligatorio siempre):** ocultar API keys, eliminar secretos de Git, BD no
+  expuesta al cliente, hashear con **Argon2id** (OWASP: m=19456 KiB, t=2, p=1),
+  parametrizar queries, validar inputs y escanear dependencias.
+- **Nivel B (sólo con TLS/dominio/proxy):** anti-bots, forzar autenticación, bloquear
+  manipulación de campos, cookie `secure`, rate limiting, sanitizar contenido, restringir
+  archivos, datos mínimos en respuesta, security headers y forzar HTTPS.
+- **Nivel C (rediseño):** Row-Level Security, cifrado de datos sensibles y restringir
+  acceso a registros.
+
+> **Por qué hay niveles:** la infraestructura real es PM2 sobre IP sin proxy y sin TLS.
+> Aplicar los 20 a ciegas rompería producción. Detalle y evidencia en §14.2 y §14.6 del
+> design system.
+
+Además, en v1.1 conviene dejar escritos:
+
+1. **Cookie de sesión:** `httpOnly + SameSite=Lax`, y `secure` derivado de `APP_URL`,
+   **nunca** de `NODE_ENV` — el acceso por IP sobre HTTP es un requisito de EGAN.
+2. **Auditoría de escritura** en todas las acciones sobre entidades sensibles
    (modelo `Auditoria` ya existe).
-7. **Seudonimización** de los datos enviados a proveedores en la nube.
+3. **Seudonimización** de los datos enviados a proveedores en la nube.
 
 ---
 
 ## 5. Riesgos que el SRS no cubría
+
+### 5.1 Riesgos del producto
 
 | Riesgo | Mitigación |
 |---|---|
@@ -93,6 +107,23 @@ controles. En v1.1 conviene dejarlos escritos:
 | El LLM alucina en datos de fechas, montos o nombres | La IA **nunca** inventa valores críticos: los extrae del documento y los muestra con evidencia; si no hay evidencia, el ítem va a revisión manual. |
 | Bloqueo del proceso por IA no disponible | Los módulos operan **sin IA**; la IA es una capa opcional que mejora el flujo, no un requisito para operar. |
 | Rechazo de los funcionarios al cambio de proceso | Fase piloto y capacitación antes de retirar el registro en papel. |
+
+### 5.2 Riesgos de seguridad detectados en el parque EGAN (2026-10)
+
+Detectados al validar el impacto de los 20 controles sobre las apps en producción:
+
+| Hallazgo | Dónde | Riesgo |
+|---|---|---|
+| **Llaves privadas de VPN commiteadas** (`peer2/3/4.key`) | `mikrotik` | **Alto y activo.** Cualquiera con acceso al repo puede usar los túneles. Requiere rotación y purga del historial. |
+| **Contraseñas hardcodeadas en los seeds**, repetidas entre proyectos (`1003804743`, `admin123`, `87654321`, `egan.2026`, `maria2026`, `carlos2026`) | `egan-docs`, `EGAN-RX`, `egan-semacore`, `egan-repcontrol`, `egan-soporte` | **Alto.** Credenciales reales de admin en texto claro en Git. |
+| **Credenciales fijadas en el código del cliente** | `fe` (`escalartealfa`/`escalartealfa`, `student`/`student`) | **Alto.** Cualquier usuario puede verlas con F12. |
+| **Comparación de contraseña inexistente** | `EGAN-RX`, `egan-semacore`, `egan-soporte`, `egan-repcontrol` | **Alto.** El seed hashea pero no hay `compare` en el login; la autenticación no verifica contra la base de datos. |
+| Cookie `secure` marcada sin TLS real | `egan-soporte`, `talentoOPS` | **Medio.** Rompía el login al servir por IP. Corregido en talentoOPS (`82bdea7`); pendiente en soporte. |
+| SQL crudo | `egan-docs` (3 usos) | **Bajo.** Revisar que no interpolen entrada del usuario. |
+| Sin cabeceras de seguridad | las 12 apps | **Medio.** Sin HSTS/CSP/X-Frame-Options. |
+
+> **Nota:** el alcance de este proyecto es documentar y aplicar en **talentoOPS**. Las apps
+> hermanas **no se modifican**; los hallazgos se dejan listados para su dueño.
 
 ---
 
