@@ -1,12 +1,24 @@
-// TalentoOPS IA — Esquema Prisma (MariaDB 11)
-// Espejo de `entregable/db/schema.sql`.
+// TalentoOPS IA — Esquema Prisma
 //
-// Estado: diseño. La app corre hoy sobre `lib/data/repositorio.ts` (semilla en
-// memoria); al conectar MariaDB sólo se reimplementan esos métodos con Prisma.
+// Servidor: MariaDB 12.1 en localhost:3306, base `talentops`
+//          (utf8mb4 / utf8mb4_uca1400_ai_ci, igual que las apps EGAN hermanas).
+//
+// Estado: **conectado**. 24 tablas creadas con `prisma db push`.
+//
+// Fidelidad con el DDL original (`entregable/db/schema.sql`, 23 tablas):
+//   - Se añadió `radicaciones`, que el DDL no tenía pero el producto necesita.
+//   - Se añadieron `informe_soporte`, `cuenta_cobro_detalle`, `ia_analisis`,
+//     `ia_patron` e `ia_plantilla`, que sí estaban en el DDL.
+//   - `roles` y `tipo_personal` ahora mapean a sus nombres del DDL.
+//   - Divergencias de columnas entre el DDL y estos modelos quedan listadas en
+//     `docs/SRS_DELTA.md`; reconciliarlas es una decisión de diseño pendiente.
+//
+// Pendiente: `prisma/seed.ts` y la reimplementación de
+//            `lib/data/repositorio.ts` contra Prisma.
 //
 //   npx prisma generate   # genera el cliente
 //   npx prisma db push    # sincroniza el esquema (requiere DATABASE_URL)
-//   npm run db:seed       # carga roles, tipos de personal y checklists
+//   npm run db:seed       # carga roles, tipos de personal y checklists (PENDIENTE)
 
 generator client {
   provider = "prisma-client-js"
@@ -95,6 +107,8 @@ model Rol {
   nombre   String   @db.VarChar(80)
   activo   Boolean  @default(true)
   usuarios UsuarioRol[]
+
+  @@map("roles")
 }
 
 model Usuario {
@@ -130,6 +144,8 @@ model TipoPersonal {
   descripcion String?  @db.VarChar(255)
   contratistas Contratista[]
   checklists  Checklist[]
+
+  @@map("tipo_personal")
 }
 
 model Contratista {
@@ -151,6 +167,7 @@ model Contratista {
   documentos     ContratistaDocumento[]
   contratos      Contrato[]
   radicaciones   Radicacion[]
+  patronesIa     IaPatron[]
 
   @@map("contratistas")
 }
@@ -202,6 +219,7 @@ model ChecklistEvaluacion {
   radicacionId Int      @map("radicacion_id")
   creadoEn     DateTime @default(now()) @map("creado_en")
   checklist    Checklist @relation(fields: [checklistId], references: [id])
+  radicacion   Radicacion @relation(fields: [radicacionId], references: [id], onDelete: Cascade)
   resultados   ChecklistResultado[]
 
   @@map("checklist_evaluacion")
@@ -264,6 +282,8 @@ model ContratoActividad {
   valor         Decimal  @db.Decimal(14, 2)
   estado        String   @default("PENDIENTE") @db.VarChar(30)
   contrato      Contrato @relation(fields: [contratoId], references: [id], onDelete: Cascade)
+  soportes      InformeSoporte[]
+  detalleCobro  CuentaCobroDetalle[]
 
   @@map("contrato_actividad")
 }
@@ -280,8 +300,25 @@ model Informe {
   creadoEn    DateTime      @default(now()) @map("creado_en")
   contrato    Contrato      @relation(fields: [contratoId], references: [id])
   cuentasCobro CuentaCobro[]
+  archivosSoporte InformeSoporte[]
 
   @@map("informes")
+}
+
+// Soportes de ejecución que el contratista adjunta a un informe.
+model InformeSoporte {
+  id              Int       @id @default(autoincrement())
+  informeId       Int       @map("informe_id")
+  actividadId     Int?      @map("actividad_id")
+  archivoUrl      String    @map("archivo_url") @db.VarChar(500)
+  descripcion     String?   @db.VarChar(255)
+  fechaActividad  DateTime? @map("fecha_actividad") @db.Date
+  iaTextoExtraido String?   @map("ia_texto_extraido") @db.LongText
+  iaValidado      EstadoIaValidacion @default(PENDIENTE) @map("ia_validado")
+  informe         Informe   @relation(fields: [informeId], references: [id], onDelete: Cascade)
+  actividad       ContratoActividad? @relation(fields: [actividadId], references: [id])
+
+  @@map("informe_soporte")
 }
 
 model CuentaCobro {
@@ -295,8 +332,23 @@ model CuentaCobro {
   creadoEn   DateTime    @default(now()) @map("creado_en")
   informe    Informe?    @relation(fields: [informeId], references: [id])
   contrato   Contrato    @relation(fields: [contratoId], references: [id])
+  detalles   CuentaCobroDetalle[]
 
   @@map("cuentas_cobro")
+}
+
+// Líneas de una cuenta de cobro: horas o actividades con su valor.
+model CuentaCobroDetalle {
+  id            Int         @id @default(autoincrement())
+  cuentaCobroId Int         @map("cuenta_cobro_id")
+  actividadId   Int?        @map("actividad_id")
+  horas         Decimal?    @db.Decimal(8, 2)
+  valor         Decimal     @default(0) @db.Decimal(14, 2)
+  ejecutado     Boolean     @default(false)
+  cuentaCobro   CuentaCobro @relation(fields: [cuentaCobroId], references: [id], onDelete: Cascade)
+  actividad     ContratoActividad? @relation(fields: [actividadId], references: [id])
+
+  @@map("cuenta_cobro_detalle")
 }
 
 model Acta {
@@ -326,6 +378,65 @@ model ActaValidacion {
   acta     Acta     @relation(fields: [actaId], references: [id], onDelete: Cascade)
 
   @@map("acta_validacion")
+}
+
+enum EstadoIaValidacion {
+  PENDIENTE
+  COHERENTE
+  INCONSISTENTE
+}
+
+enum SeveridadIa {
+  BAJA
+  MEDIA
+  ALTA
+}
+
+// ---------------------------------------------------------------------------
+// 7. IA — ANÁLISIS, PATRONES Y PLANTILLAS
+// ---------------------------------------------------------------------------
+// Trazabilidad de lo que la IA produce. Nunca deciden por sí solas: todo
+// registro queda asociado a una entidad para poder auditar la sugerencia.
+
+model IaAnalisis {
+  id           Int      @id @default(autoincrement())
+  entidad      String   @db.VarChar(40) // HOJA_DE_VIDA, CHECKLIST, INFORME, ACTA
+  entidadId    Int      @map("entidad_id")
+  tipoAnalisis String   @map("tipo_analisis") @db.VarChar(60) // CLASIFICACION, PATRONES, COHERENCIA, RIESGO, RESUMEN
+  modelo       String?  @db.VarChar(80)
+  puntaje      Decimal? @db.Decimal(5, 2)
+  resultado    Json?
+  resumen      String?  @db.Text
+  creadoEn     DateTime @default(now()) @map("creado_en")
+
+  @@index([entidad, entidadId])
+  @@map("ia_analisis")
+}
+
+model IaPatron {
+  id            Int         @id @default(autoincrement())
+  contratistaId Int?        @map("contratista_id")
+  tipo          String      @db.VarChar(60) // EXPERIENCIA_SOLAPADA, TITULO_NO_VERIFICABLE, PERFIL_DUPLICADO...
+  severidad     SeveridadIa @default(MEDIA)
+  descripcion   String      @db.Text
+  evidencia     Json?
+  revisado      Boolean     @default(false)
+  creadoEn      DateTime    @default(now()) @map("creado_en")
+  contratista   Contratista? @relation(fields: [contratistaId], references: [id])
+
+  @@map("ia_patron")
+}
+
+model IaPlantilla {
+  id            Int      @id @default(autoincrement())
+  tipo          String   @db.VarChar(40) // CHECKLIST, CUENTA_COBRO, ACTA, INFORME
+  nombre        String   @db.VarChar(120)
+  contenido     String   @db.LongText
+  generadoPorIa Boolean  @default(true) @map("generado_por_ia")
+  publicado     Boolean  @default(false)
+  creadoEn      DateTime @default(now()) @map("creado_en")
+
+  @@map("ia_plantilla")
 }
 
 model Alerta {
