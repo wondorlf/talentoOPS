@@ -18,6 +18,16 @@
  */
 
 import { prisma } from "../data/prisma";
+import {
+  ETIQUETA_BASE,
+  DESCRIPCION_BASE,
+  etiquetaPeriodo,
+  fechasPeriodo,
+  horasMensualesDe,
+  mesesDeContrato,
+  valorPeriodo,
+  type BasePeriodo,
+} from "./periodo";
 
 export interface FilaActividad {
   orden: number;
@@ -47,6 +57,30 @@ export interface FirmaActa {
   cargo: string;
   firmado: boolean;
   fechaFirma: Date | null;
+}
+
+export interface PeriodoActa {
+  /** De qué forma se midió. Sale de la cláusula de pago del contrato. */
+  base: BasePeriodo;
+  nombreBase: string;
+  descripcionBase: string;
+  desde: Date | null;
+  hasta: Date | null;
+  /** Texto listo para imprimir en el acta. */
+  etiqueta: string;
+  /** Sólo con base HORAS. */
+  horasCertificadas: number | null;
+  horasContratadas: number | null;
+  /** true si el valor del periodo se prorrateó en vez de pagar mes completo. */
+  proporcional: boolean;
+  /**
+   * Lo que la cláusula de pago dice que vale este periodo. Se expone para
+   * contrastarlo contra lo que la cuenta de cobro pide: si no coinciden es un
+   * descuadre que hay que resolver antes de firmar, no después de pagar.
+   */
+  valorEsperado: number;
+  /** Aviso de quien revisa: nunca se paga proporcional en silencio. */
+  advertencia: string | null;
 }
 
 export interface DatosActa {
@@ -80,7 +114,14 @@ export interface DatosActa {
     rubro: string | null;
   };
 
-  periodo: { desde: Date | null; hasta: Date | null } | null;
+  /**
+   * Perodo que certifica el acta, con su base.
+   *
+   * `etiqueta` ya viene escrita para imprimir y vara con la base, porque lo
+   * que se certifica tambin vara: un acta por horas debe decir las horas y no
+   * disimularlas con fechas de calendario.
+   */
+  periodo: PeriodoActa | null;
   porcentajeEjecucion: number;
   actividades: FilaActividad[];
   observaciones: string[];
@@ -127,6 +168,58 @@ const periodoALetras = (periodo: string | null): string => {
 /** Igual que `fechaLarga`, con el día en dos dígitos: '31/08/2026'. */
 const fechaCorta = (d: Date) =>
   `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}/${d.getUTCFullYear()}`;
+
+/**
+ * Combina las fechas firmadas con la cláusula de pago del contrato.
+ *
+ * El valor **no** se calcula acá para sustituir al de la cuenta de cobro: la
+ * certificación ya trae su `valorEjecutado` y ese es el que manda en el
+ * balance. Lo que se calcula es el `valorEsperado`, para poder contrastar los
+ * dos y detectar un descuadre antes de que se firme.
+ */
+function armarPeriodo(
+  base: BasePeriodo,
+  desde: Date,
+  hasta: Date,
+  c: {
+    valorTotal: unknown;
+    fechaInicio: Date;
+    fechaFin: Date;
+    horasContratadas: unknown;
+    valorHora: unknown;
+  },
+  informe: { horasCertificadas: unknown },
+): PeriodoActa {
+  const horasContratadas = c.horasContratadas == null ? null : Number(c.horasContratadas);
+  const horasCertificadas =
+    informe.horasCertificadas == null ? null : Number(informe.horasCertificadas);
+
+  const entrada = {
+    valorTotal: Number(c.valorTotal),
+    mesesContrato: mesesDeContrato(c.fechaInicio, c.fechaFin),
+    horasContratadas,
+    valorHora: c.valorHora == null ? null : Number(c.valorHora),
+    horasCertificadas,
+  };
+  const valor = valorPeriodo(base, entrada);
+
+  return {
+    base,
+    nombreBase: ETIQUETA_BASE[base],
+    descripcionBase: DESCRIPCION_BASE[base],
+    desde,
+    hasta,
+    etiqueta: etiquetaPeriodo(base, desde, hasta, {
+      certificadas: horasCertificadas ?? 0,
+      horasMensuales: horasMensualesDe(entrada),
+    }),
+    horasCertificadas,
+    horasContratadas,
+    proporcional: valor.proporcional,
+    valorEsperado: Math.round(valor.valor),
+    advertencia: valor.advertencia,
+  };
+}
 
 /** Entidades legales que la supervisión cita en cada acta. */
 export const BASE_LEGAL =
@@ -337,6 +430,34 @@ export async function cargarDatosActa(
   const porcentajeEjecutado =
     valorContrato > 0 ? Math.round((totalEjecutado / valorContrato) * 100) : 0;
 
+  /* --- periodo: fechas, base y horas --- */
+  // El supervisor muchas veces sólo marca el mes ('2024-10'); las fechas exactas
+  // salen de la cláusula de pago del contrato. Sin eso, un acta por corte
+  // quedaba impreso sin periodo en vez de con el corte del 10 al 9.
+  const basePeriodo = c.basePeriodo as BasePeriodo;
+  const mesRef = info.periodo?.trim() || null;
+  let periodo: PeriodoActa | null = null;
+
+  if (info.fechaDesde && info.fechaHasta) {
+    periodo = armarPeriodo(basePeriodo, info.fechaDesde, info.fechaHasta, c, info);
+  } else if (mesRef) {
+    const m = mesRef.match(/^(\d{4})-(\d{2})$/);
+    if (m) {
+      const f = fechasPeriodo(basePeriodo, Number(m[1]), Number(m[2]));
+      periodo = armarPeriodo(basePeriodo, f.desde, f.hasta, c, info);
+    }
+  }
+
+  // Un acta que paga proporcional debe decirlo. Imprimir "valor del periodo"
+  // sin explicar que se prorrateó es lo que termina en discusión de pago.
+  if (periodo?.proporcional) {
+    observaciones.unshift(
+      `El presente acta certifica por cumplimiento de horas, conforme a la cláusula de pago ` +
+        `del contrato. Se liquida de forma proporcional a las horas cumplidas.`,
+    );
+  }
+  if (periodo?.advertencia) observaciones.unshift(periodo.advertencia);
+
   return {
     tipo: a.estado === "FIRMADA" && saldoPorEjecutar === 0 ? "LIQUIDACION" : "CERTIFICACION",
     numero: a.numero,
@@ -363,9 +484,7 @@ export async function cargarDatosActa(
       anticipo: c.valorAnticipo ? Number(c.valorAnticipo) : null,
     },
     presupuesto: { cdp: c.cdp, rp: c.rp, rubro: c.rubro },
-    periodo: info.fechaDesde && info.fechaHasta
-      ? { desde: info.fechaDesde, hasta: info.fechaHasta }
-      : null,
+    periodo,
     porcentajeEjecucion: porcentajeEjecutado,
     actividades,
     observaciones,

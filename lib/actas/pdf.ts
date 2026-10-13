@@ -392,10 +392,14 @@ export async function construirPdfActa(datos: DatosActa): Promise<Uint8Array> {
     m.filaClave("TOTAL EN PLAZO", `${datos.contrato.plazoInicialDias + datos.contrato.diasSuspendidos} dias`);
   }
   if (datos.periodo) {
-    m.filaClave(
-      "PERIODO CERTIFICADO",
-      `${fechaLarga(datos.periodo.desde!)} al ${fechaLarga(datos.periodo.hasta!)}`,
-    );
+    // El nombre de la base va en el acta: un certificado por horas que sólo
+    // imprime fechas de mes se lee como si fuera calendario, y esa lectura
+    // termina en discusión de pago.
+    m.filaClave("BASE DEL PERIODO", datos.periodo.nombreBase);
+    m.filaClave("PERIODO CERTIFICADO", datos.periodo.etiqueta);
+    if (datos.periodo.proporcional) {
+      m.filaClave("FORMA DE LIQUIDACION", "PRORRATEO PROPORCIONAL A HORAS CUMPLIDAS");
+    }
   }
 
   /* --- 2. Actividades --- */

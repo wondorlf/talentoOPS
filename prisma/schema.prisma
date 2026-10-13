@@ -77,9 +77,17 @@ model UsuarioRol {
 
 model TipoPersonal {
   id           Int      @id @default(autoincrement())
-  codigo       String   @unique @db.VarChar(40) // MEDICO, ASISTENCIAL, ADMINISTRATIVO
+  codigo       String   @unique @db.VarChar(40)
   nombre       String   @db.VarChar(80)
   descripcion  String?  @db.VarChar(255)
+
+  // La lista de chequeo del hospital (JU-JU-FOR-01-2.1) distingue los cursos
+  // de habilitación por especialidad, así que el tipo de personal tiene que
+  // ser más fino que "médico / asistencial / administrativo": los cursos de
+  // enfermería no aplican igual al profesional que al auxiliar.
+  grupo          GrupoPersonal @default(PROFESIONAL)
+  requiereRethus Boolean       @default(false) // ítem 18: sólo servicios misionales
+
   contratistas Contratista[]
   checklists   Checklist[]
 
@@ -129,9 +137,68 @@ model ContratistaDocumento {
   estado           EstadoDocumento    @default(PENDIENTE)
   creadoEn         DateTime           @default(now()) @map("creado_en")
 
+  // --- ADICIÓN: ingesta del archivo original -------------------------------
+  // El hospital entrega muchos anexos como Word o PDF originales, no como
+  // escaneo. Se conserva el archivo tal cual llegó y su huella, de modo que
+  // volver a subirlo sea inocuo y se pueda comprobar que no se alteró.
+  nombreOriginal   String?            @map("nombre_original") @db.VarChar(255)
+  mimeType         String?            @map("mime_type") @db.VarChar(100)
+  tamanoBytes      Int?               @map("tamano_bytes")
+  hashSha256       String?            @map("hash_sha256") @db.VarChar(64)
+
+  // Campos que el extractor encontró en el texto (número de contrato, valor,
+  // plazo, fechas). Se guardan como mapa para no crear una columna por campo
+  // y poder sumar hallazgos sin migrar.
+  camposDetectados Json?              @map("campos_detectados")
+
   contratista Contratista @relation(fields: [contratistaId], references: [id], onDelete: Cascade)
 
+  @@index([contratistaId, hashSha256])
   @@map("contratista_documento")
+}
+
+// --- ADICIÓN: documentos del contrato ---------------------------------------
+// La lista de chequeo oficial (JU-JU-FOR-01-2.1) tiene dos bloques que son
+// del contrato, no de la persona: los 11 documentos contractuales y los 11
+// por adición. Vivir en `contratista_documento` sería incorrecto porque un
+// mismo contratista puede tener varios contratos y esos anexos dependen del
+// contrato concreto.
+//
+// El ciclo real es: el área de contratación sube el Word/PDF original
+// (minuta, CDP, RP, póliza, acta de inicio) y el sistema extrae de él el
+// número de contrato para vincularlo, en vez de pedir que se diga a mano.
+model ContratoDocumento {
+  id                Int                @id @default(autoincrement())
+  contratoId        Int                @map("contrato_id")
+
+  // Código del requisito que satisface dentro del formato oficial:
+  // MINUTA, RP, CDP, POLIZA, ACTA_INICIO, DELEGACION_SUPERVISION…
+  codigoChecklist   String?            @map("codigo_checklist") @db.VarChar(60)
+  tipoDocumento     String             @map("tipo_documento") @db.VarChar(60)
+  archivoUrl        String             @map("archivo_url") @db.VarChar(500)
+
+  nombreOriginal    String             @map("nombre_original") @db.VarChar(255)
+  mimeType          String             @map("mime_type") @db.VarChar(100)
+  tamanoBytes       Int                @map("tamano_bytes")
+  hashSha256        String             @map("hash_sha256") @db.VarChar(64)
+
+  textoExtraido     String?            @map("texto_extraido") @db.LongText
+  origenTexto       OrigenTexto        @default(NATIVO) @map("origen_texto")
+  iaConfianza       Decimal?           @map("ia_confianza") @db.Decimal(5, 2)
+  camposDetectados  Json?              @map("campos_detectados")
+
+  // Número de contrato que aparece dentro del documento. No se asume que sea
+  // este: el extractor lo propone y una persona confirma el vínculo.
+  numeroContrato    String?            @map("numero_contrato") @db.VarChar(60)
+  vinculoConfirmado Boolean            @default(false) @map("vinculo_confirmado")
+
+  estado            EstadoDocumento    @default(PENDIENTE)
+  creadoEn          DateTime           @default(now()) @map("creado_en")
+
+  contrato Contrato @relation(fields: [contratoId], references: [id], onDelete: Cascade)
+
+  @@index([contratoId, codigoChecklist])
+  @@map("contrato_documento")
 }
 
 // ---------------------------------------------------------------------------
@@ -159,10 +226,33 @@ model ChecklistItem {
   id                  Int       @id @default(autoincrement())
   checklistId         Int       @map("checklist_id")
   orden               Int       @default(1)
-  nombre              String    @db.VarChar(160)
+
+  // Número en el formato oficial impreso. Es lo que permite decir "falta el
+  // 16.3.b" y que talento humano lo encuentre en el papel, y por qué los
+  // sub-ítems del formato (1.a…1.g, 16.1.a…16.1.c) pueden ser filas
+  // propias sin romper la numeración.
+  referencia           String?   @db.VarChar(20)
+
+  // El documento oficial tiene tres bloques: requisitos mínimos de la hoja de
+  // vida, documentos contractuales y documentos por adición en valor/tiempo.
+  seccion             SeccionChecklist @default(REQUISITOS_MINIMOS)
+
+  nombre              String    @db.VarChar(200)
   documentoEsperado   String    @map("documento_esperado") @db.VarChar(60)
   obligatorio         Boolean   @default(true)
   requiereVencimiento Boolean   @default(false) @map("requiere_vencimiento")
+
+  // Vigencia que el documento declara: 24 meses para la mayoría de cursos,
+  // 36 para higiene de manos y dengue. Vacío cuando no vence.
+  vigenciaMeses       Int?      @map("vigencia_meses")
+
+  // Para quién aplica el ítem cuando no es para todo el mundo.
+  // Ejemplo real: "Todo el personal asistencial", "Personal médico".
+  aplicaA             String?   @map("aplica_a") @db.VarChar(160)
+
+  // Ítems de proceso (convocatoria, pliegos, adjudicación) no entregan un
+  // documento sino que se comprueban; aquí se describe qué se verifica.
+  resultadoEsperado   String?   @map("resultado_esperado") @db.VarChar(200)
 
   checklist   Checklist          @relation(fields: [checklistId], references: [id], onDelete: Cascade)
   resultados  ChecklistResultado[]
@@ -247,6 +337,10 @@ model Contrato {
   representanteLegal String?        @map("representante_legal") @db.VarChar(160)
 
   modalidad         Modalidad
+  // ADICIÓN: cómo se mide el periodo que certifican sus actas. Se guarda en el
+  // contrato porque es una cláusula de pago, no un detalle del formato: de aquí
+  // heredan todos sus informes y actas.
+  basePeriodo       BasePeriodo @default(CALENDARIO) @map("base_periodo")
   valorTotal        Decimal         @map("valor_total") @db.Decimal(14, 2)
   valorHora         Decimal?        @map("valor_hora") @db.Decimal(14, 2)
   horasContratadas  Decimal?        @map("horas_contratadas") @db.Decimal(8, 2)
@@ -264,6 +358,7 @@ model Contrato {
   cuentasCobro CuentaCobro[]
   actas        Acta[]
   eventos      ContratoEvento[]
+  documentos   ContratoDocumento[]
 
   @@map("contratos")
 }
@@ -327,8 +422,17 @@ model Informe {
   // El ciclo real del hospital no es el mes calendario: los contratos APS
   // certifican del día 10 de un mes al 9 del siguiente. Por eso el periodo
   // textual va acompañado de las fechas exactas que certifica el supervisor.
+  //
+  // Qué fechas corresponden depende de `contrato.basePeriodo` y se calculan en
+  // `lib/actas/periodo.ts`; acá se guardan como quedaron firmadas.
   fechaDesde          DateTime?       @map("fecha_desde") @db.Date
   fechaHasta          DateTime?       @map("fecha_hasta") @db.Date
+
+  // ADICIÓN: horas que este informe certifica. Sólo tiene sentido con
+  // `basePeriodo = HORAS`, donde el mes es una etiqueta y lo que se certifica
+  // de verdad es la cantidad de horas cumplidas — de la que además depende el
+  // valor proporcional a pagar.
+  horasCertificadas   Decimal?        @map("horas_certificadas") @db.Decimal(8, 2)
 
   // Referencia presupuestal de este pago puntual (puede diferir por rubro).
   rp                  String?         @db.VarChar(30)
@@ -647,6 +751,10 @@ enum EstadoDocumento {
   RECHAZADO
   VENCIDO
   ILEGIBLE
+  // ADICIÓN: el archivo entró pero no tiene capa de texto y aún no se le corrió
+  // OCR. Se separa de ILEGIBLE porque el documento no está ilegible: está sin
+  // procesar, y la acción correcta es procesarlo, no rechazarlo.
+  SIN_TEXTO
 }
 
 enum ModalidadChecklist {
@@ -684,6 +792,39 @@ enum Modalidad {
   HORAS
   ACTIVIDADES
   MONTO_FIJO
+}
+
+// ADICIÓN: por qué base se mide el periodo que certifica un acta.
+//
+// No es lo mismo que `Modalidad`. La modalidad dice cómo se contrata el
+// trabajo; la base del periodo dice qué se certifica al pagar y, sobre todo,
+// **cómo se calcula el valor**. Un contrato a monto fijo puede certificarse por
+// corte (el acta 338 real lo hace: "del 10 de octubre al 09 de diciembre") y
+// uno por horas puede llevar corte administrativo en el pago.
+//
+// Las tres bases son reales en el hospital y no son intercambiables:
+//
+//   CALENDARIO — del 1 al último día del mes. Se certifica el mes completo y
+//                se paga el valor mensual íntegro. Es la más común para
+//                administrativos con jornada fija.
+//
+//   CORTE      — del día 10 de un mes al 9 del siguiente, para alinear el
+//                pago con el corte de nómina de la ESE. El valor sigue siendo
+//                el mensual íntegro; sólo se corren las fechas.
+//
+//   HORAS      — el mes sólo sirve de etiqueta: lo que se certifica es el
+//                número de horas cumplidas. El pago deja de ser íntegro y pasa
+//                a ser proporcional — `horasCertificadas ÷ horasContratadas ×
+//                valor mensual`. Un guardia de 200 de 480 horas no se paga
+//                como si trabajara medio tiempo calendario.
+//
+// Tratar las tres como si fueran una produce dos fallos caros: imprimir en el
+// acta unas fechas que no corresponden al corte de nómina, o pagar un mes
+// completo a alguien que cumplió la mitad de sus horas.
+enum BasePeriodo {
+  CALENDARIO
+  CORTE
+  HORAS
 }
 
 enum EstadoContrato {
@@ -746,6 +887,24 @@ enum SeveridadAlerta {
   INFO
   MEDIA
   ALTA
+}
+
+enum SeccionChecklist {
+  REQUISITOS_MINIMOS
+  DOCUMENTOS_CONTRACTUALES
+  POR_ADICION
+}
+
+// Agrupación que usa la lista de chequeo para decidir qué cursos aplican.
+enum GrupoPersonal {
+  MEDICO
+  ENFERMERIA
+  AUXILIAR_ENFERMERIA
+  LABORATORIO
+  VACUNACION
+  ADMINISTRATIVO
+  CONDUCTOR
+  PROFESIONAL
 }
 
 // Registraduría / plataforma desde donde se pagó la planilla.

@@ -21,7 +21,53 @@ export type Rol =
   | "GERENCIA"
   | "ADMIN";
 
-export type TipoPersonal = "MEDICO" | "ASISTENCIAL" | "ADMINISTRATIVO";
+/**
+ * Perfiles de personal. Corresponden a los ocho que distingue la lista de
+ * chequeo oficial (JU-JU-FOR-01-2.1), no a las tres categorías gruesas: el
+ * formato separa los cursos de habilitación por especialidad y un auxiliar de
+ * enfermería no lleva los mismos que un médico.
+ */
+export type TipoPersonal =
+  | "MEDICO"
+  | "MEDICO_ULTRASONIDO"
+  | "PROFESIONAL_ENFERMERIA"
+  | "AUXILIAR_ENFERMERIA"
+  | "LABORATORIO_CLINICO"
+  | "TECNICO_VACUNACION"
+  | "ASISTENCIAL"
+  | "ADMINISTRATIVO"
+  | "CONDUCTOR";
+
+export const NOMBRE_TIPO: Record<TipoPersonal, string> = {
+  MEDICO: "Médico",
+  MEDICO_ULTRASONIDO: "Médico especialista en imágenes",
+  PROFESIONAL_ENFERMERIA: "Profesional de enfermería",
+  AUXILIAR_ENFERMERIA: "Auxiliar de enfermería",
+  LABORATORIO_CLINICO: "Laboratorio clínico",
+  TECNICO_VACUNACION: "Técnico en vacunación",
+  ASISTENCIAL: "Personal asistencial",
+  ADMINISTRATIVO: "Personal administrativo",
+  CONDUCTOR: "Conductor",
+};
+
+/**
+ * Para navegar y filtrar alcanza con tres familias; los ocho perfiles sólo
+ * importan para decidir qué cursos aplican. Los badges usan esta agrupación
+ * para no desplegar una lista de ocho colores distintos.
+ */
+export type GrupoVisual = "MEDICO" | "ASISTENCIAL" | "ADMINISTRATIVO";
+
+export const GRUPO_TIPO: Record<TipoPersonal, GrupoVisual> = {
+  MEDICO: "MEDICO",
+  MEDICO_ULTRASONIDO: "MEDICO",
+  PROFESIONAL_ENFERMERIA: "ASISTENCIAL",
+  AUXILIAR_ENFERMERIA: "ASISTENCIAL",
+  LABORATORIO_CLINICO: "ASISTENCIAL",
+  TECNICO_VACUNACION: "ASISTENCIAL",
+  ASISTENCIAL: "ASISTENCIAL",
+  ADMINISTRATIVO: "ADMINISTRATIVO",
+  CONDUCTOR: "ADMINISTRATIVO",
+};
 
 export type EstadoContratista =
   | "EN_VERIFICACION"

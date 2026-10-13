@@ -7,8 +7,9 @@ import { Card, CardHeader, CardTitle, CardDescription } from "@/components/ui/ca
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { DataTable, type Columna } from "@/components/shared/data-table";
-import { CHECKLISTS, NOMBRE_TIPO, type Checklist, type ItemChecklist } from "@/lib/data/checklists";
-import type { TipoPersonal } from "@/lib/data/tipos";
+import { CHECKLISTS, type Checklist, type ItemChecklist } from "@/lib/data/checklists";
+import { CONTROL_DOCUMENTO } from "@/lib/data/checklist-oficial";
+import { NOMBRE_TIPO, type TipoPersonal } from "@/lib/data/tipos";
 import { toast } from "sonner";
 
 export default function Checklists() {
@@ -20,16 +21,38 @@ export default function Checklists() {
 
   const columnas: Columna<ItemChecklist>[] = [
     {
-      key: "orden",
-      header: "#",
-      className: "w-12",
-      render: (i) => <span className="font-bold text-slate-400">{i.orden}</span>,
+      key: "referencia",
+      header: "N.º",
+      className: "w-16",
+      render: (i) => (
+        <span className="font-mono text-xs font-bold tabular-nums text-slate-400">{i.referencia}</span>
+      ),
     },
-    { key: "nombre", header: "Documento esperado", render: (i) => <span className="font-medium text-slate-800">{i.nombre}</span> },
+    {
+      key: "nombre",
+      header: "Requisito del formato",
+      render: (i) => (
+        <span className="font-medium text-slate-800">
+          {i.nombre}
+          {i.aplicaA && (
+            <span className="mt-0.5 block text-xs font-normal text-slate-400">{i.aplicaA}</span>
+          )}
+          {i.resultadoEsperado && (
+            <span className="mt-0.5 block text-xs font-normal italic text-slate-400">
+              Se comprueba: {i.resultadoEsperado}
+            </span>
+          )}
+        </span>
+      ),
+    },
     {
       key: "codigo",
       header: "Clasificador IA",
-      render: (i) => <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-600">{i.codigo}</code>,
+      render: (i) => (
+        <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-600">
+          {i.codigo}
+        </code>
+      ),
     },
     {
       key: "obligatorio",
@@ -39,12 +62,12 @@ export default function Checklists() {
     },
     {
       key: "vencimiento",
-      header: "Control de vencimiento",
+      header: "Vigencia",
       render: (i) =>
         i.requiereVencimiento ? (
-          <Badge variant="warning">Sí</Badge>
+          <Badge variant="warning">{i.vigenciaMeses} meses</Badge>
         ) : (
-          <span className="text-xs text-slate-400">No aplica</span>
+          <span className="text-xs text-slate-400">No vence</span>
         ),
     },
   ];
@@ -52,9 +75,9 @@ export default function Checklists() {
   return (
     <>
       <PageHeader
-        eyebrow="Control"
+        eyebrow={`${CONTROL_DOCUMENTO.codigo} v${CONTROL_DOCUMENTO.version}`}
         title="Checklists por tipo de personal"
-        description="Cada perfil tiene su propio listado de requisitos. La IA clasifica la carpeta contra el checklist correspondiente y reporta faltantes o vencidos."
+        description={`Lista de chequeo oficial de requisitos mínimos de contratación, ${CONTROL_DOCUMENTO.refrenda}. La IA clasifica cada documento contra el código correspondiente y reporta faltantes o vencidos.`}
         actions={
           <Button onClick={() => toast.info("Editor de checklist (demo).")}>
             <Plus className="h-4 w-4" /> Nuevo item

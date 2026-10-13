@@ -1,4 +1,5 @@
 import { Badge, type BadgeProps } from "@/components/ui/badge";
+import { GRUPO_TIPO, type TipoPersonal } from "@/lib/data/tipos";
 import type {
   EstadoActa,
   EstadoCobro,
@@ -104,10 +105,11 @@ export function ModalidadBadge({ modalidad }: { modalidad: string }) {
   return <Badge variant="violet">{label}</Badge>;
 }
 
-/** Badge de tipo de personal. */
+/** Badge de tipo de personal. Los nueve perfiles se agrupan en tres tonos. */
 export function TipoPersonalBadge({ tipo }: { tipo: string }) {
-  const label =
-    tipo === "MEDICO" ? "Médico" : tipo === "ASISTENCIAL" ? "Asistencial" : "Administrativo";
-  const variant = tipo === "MEDICO" ? "info" : tipo === "ASISTENCIAL" ? "success" : "neutral";
+  const clave = (tipo in GRUPO_TIPO ? tipo : "ASISTENCIAL") as TipoPersonal;
+  const grupo = GRUPO_TIPO[clave];
+  const label = grupo === "MEDICO" ? "Médico" : grupo === "ASISTENCIAL" ? "Asistencial" : "Administrativo";
+  const variant = grupo === "MEDICO" ? "info" : grupo === "ASISTENCIAL" ? "success" : "neutral";
   return <Badge variant={variant} size="sm">{label}</Badge>;
 }

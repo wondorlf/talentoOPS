@@ -129,12 +129,14 @@ export async function construirExcelActa(datos: DatosActa): Promise<Uint8Array> 
     filaClave(ws, f++, "TOTAL EN PLAZO", `${datos.contrato.plazoInicialDias + datos.contrato.diasSuspendidos} días`);
   }
   if (datos.periodo) {
-    filaClave(
-      ws,
-      f++,
-      "PERIODO CERTIFICADO",
-      `${fechaLarga(datos.periodo.desde!)} AL ${fechaLarga(datos.periodo.hasta!)}`.toUpperCase(),
-    );
+    // El nombre de la base va en el acta: un certificado por horas que sólo
+    // imprime fechas de mes se lee como si fuera calendario, y esa lectura
+    // termina en discusión de pago.
+    filaClave(ws, f++, "BASE DEL PERIODO", datos.periodo.nombreBase.toUpperCase());
+    filaClave(ws, f++, "PERIODO CERTIFICADO", datos.periodo.etiqueta);
+    if (datos.periodo.proporcional) {
+      filaClave(ws, f++, "FORMA DE LIQUIDACIÓN", "PRORRATEO PROPORCIONAL A HORAS CUMPLIDAS");
+    }
   }
   f += 1;
 

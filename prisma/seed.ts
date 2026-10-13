@@ -16,6 +16,9 @@
 import { PrismaClient } from "@prisma/client";
 import { hashearContrasena } from "../lib/seguridad/password";
 import { CHECKLISTS } from "../lib/data/checklists";
+import { CONTROL_DOCUMENTO, PERFILES } from "../lib/data/checklist-oficial";
+import { fechasPeriodo } from "../lib/actas/periodo";
+import type { BasePeriodo } from "../lib/actas/periodo";
 
 const prisma = new PrismaClient();
 
@@ -29,23 +32,14 @@ const ROLES = [
   { codigo: "ADMIN", nombre: "Administrador" },
 ] as const;
 
-const TIPOS_PERSONAL = [
-  {
-    codigo: "MEDICO",
-    nombre: "Personal medico",
-    descripcion: "Medicos generales y especialistas contratados por OPS.",
-  },
-  {
-    codigo: "ASISTENCIAL",
-    nombre: "Personal asistencial",
-    descripcion: "Enfermeria, tecnologia medica y auxiliares.",
-  },
-  {
-    codigo: "ADMINISTRATIVO",
-    nombre: "Personal profesional administrativo",
-    descripcion: "Profesionales administrativos, contables y de sistemas.",
-  },
-] as const;
+/** Los ocho perfiles del formato oficial, con su grupo y si es servicio misional. */
+const TIPOS_PERSONAL = PERFILES.map((p) => ({
+  codigo: p.codigo,
+  nombre: p.nombre,
+  descripcion: p.descripcion,
+  grupo: p.grupo as never,
+  requiereRethus: p.requiereRethus,
+}));
 
 const CONTRASENA_DEMO = "Tauramena.2026";
 
@@ -84,7 +78,9 @@ async function sembrarCatalogo() {
           tipoPersonalId: tipo.id,
           nombre: c.nombre,
           modalidad: "TODAS",
-          version: 1,
+          // La versión es la del formato oficial, no un contador interno:
+          // permite saber contra qué versión de JU-JU-FOR-01-2.1 se evaluó.
+          version: CONTROL_DOCUMENTO.version,
           generadoPorIa: false,
           activo: true,
         },
@@ -99,10 +95,15 @@ async function sembrarCatalogo() {
         data: c.items.map((i) => ({
           checklistId: checklist.id,
           orden: i.orden,
+          referencia: i.referencia,
+          seccion: i.seccion as never,
           nombre: i.nombre,
           documentoEsperado: i.codigo,
           obligatorio: i.obligatorio,
           requiereVencimiento: i.requiereVencimiento,
+          vigenciaMeses: i.vigenciaMeses ?? null,
+          aplicaA: i.aplicaA ?? null,
+          resultadoEsperado: i.resultadoEsperado ?? null,
         })),
       });
     }
@@ -223,6 +224,9 @@ async function main() {
   const asistencial = await prisma.tipoPersonal.findUniqueOrThrow({
     where: { codigo: "ASISTENCIAL" },
   });
+  const enfermeria = await prisma.tipoPersonal.findUniqueOrThrow({
+    where: { codigo: "PROFESIONAL_ENFERMERIA" },
+  });
   const administrativo = await prisma.tipoPersonal.findUniqueOrThrow({
     where: { codigo: "ADMINISTRATIVO" },
   });
@@ -297,7 +301,7 @@ async function main() {
       documento: "43765218",
       profesion: "Enfermera",
       especialidad: null,
-      tipoPersonalId: asistencial.id,
+      tipoPersonalId: enfermeria.id,
       estado: "APROBADO" as const,
       email: "sandra.ospino@contratista.gov.co",
       telefono: "3135557788",
@@ -334,6 +338,8 @@ async function main() {
       objeto:
         "Prestacion de servicios medicos en consulta externa de medicina interna.",
       modalidad: "MONTO_FIJO" as const,
+      // Profesional con jornada fija: se certifica el mes íntegro.
+      basePeriodo: "CALENDARIO" as const,
       valorTotal: 96_000_000,
       dependencia: "Consulta externa",
       estado: "EN_EJECUCION" as const,
@@ -351,6 +357,15 @@ async function main() {
       contratistaId: contratistas[1].id,
       objeto: "Apoyo en procesamiento de muestras de laboratorio clinico.",
       modalidad: "HORAS" as const,
+      // La unica de las tres que no paga mes completo: certifica las horas
+      // cumplidas y multiplica por el valor de la hora.
+      //
+      // El contrato dura 12 meses (ene 15 - dic 31) a 160 h/mes = 1.920 h, y
+      // 48.000.000 / 1.920 = 25.000 por hora. La relacion cierra:
+      // 25.000 x 1.920 = 48.000.000.
+      basePeriodo: "HORAS" as const,
+      horasContratadas: 1920,
+      valorHora: 25_000,
       valorTotal: 48_000_000,
       dependencia: "Laboratorio clinico",
       estado: "EN_EJECUCION" as const,
@@ -367,6 +382,7 @@ async function main() {
       contratistaId: contratistas[2].id,
       objeto: "Soporte y mantenimiento de la infraestructura informatica.",
       modalidad: "MONTO_FIJO" as const,
+      basePeriodo: "CALENDARIO" as const,
       valorTotal: 36_000_000,
       dependencia: "Sistemas",
       estado: "BORRADOR" as const,
@@ -383,6 +399,9 @@ async function main() {
       contratistaId: contratistas[3].id,
       objeto: "Prestacion de servicios de enfermeria en urgencias.",
       modalidad: "MONTO_FIJO" as const,
+      // Es el patron del acta 338 real: APS con corte de nomina, certificando
+      // del dia 10 de un mes al 9 del siguiente.
+      basePeriodo: "CORTE" as const,
       valorTotal: 72_000_000,
       dependencia: "Urgencias",
       estado: "EN_EJECUCION" as const,
@@ -539,6 +558,9 @@ async function main() {
   }
 
   console.log("Informes y soportes");
+  // `horasCertificadas` sólo aplica al contrato OPS-2026-002, que es el unico
+  // por horas. Las fechas ya no se inventan con un mes de 28 dias: salen de la
+  // base de periodo del contrato.
   const defInformes = [
     {
       numero: "INF-2026-001",
@@ -549,6 +571,7 @@ async function main() {
       soportes: 4,
       valorEjecutado: 8_000_000,
       valorPagado: 8_000_000,
+      horasCertificadas: null as number | null,
     },
     {
       numero: "INF-2026-002",
@@ -559,16 +582,20 @@ async function main() {
       soportes: 3,
       valorEjecutado: 6_000_000,
       valorPagado: 0,
+      horasCertificadas: null as number | null,
     },
     {
+      // Contrato por horas: se certifican 120 de las 160 del mes.
+      // 120 horas x 25.000 por hora = 3.000.000.
       numero: "INF-2026-003",
       numeroContrato: "OPS-2026-002",
       periodo: "2026-10",
       ejecucion: 40,
       estado: "RADICADO" as const,
       soportes: 2,
-      valorEjecutado: 4_000_000,
+      valorEjecutado: 3_000_000,
       valorPagado: 0,
+      horasCertificadas: 120,
     },
   ];
 
@@ -588,6 +615,11 @@ async function main() {
       orderBy: { orden: "asc" },
     });
 
+    // Las fechas salen de la base del contrato: un acta por corte va del 10
+    // al 9 del mes siguiente, no del 1 al 28.
+    const [anio, mes] = d.periodo.split("-").map(Number);
+    const fechas = fechasPeriodo(contrato.basePeriodo as BasePeriodo, anio, mes);
+
     informes.push(
       await prisma.informe.create({
         data: {
@@ -595,8 +627,9 @@ async function main() {
           contratoId: contrato.id,
           contratistaId: contrato.contratistaId,
           periodo: d.periodo,
-          fechaDesde: new Date(`${d.periodo}-01`),
-          fechaHasta: new Date(`${d.periodo}-28`),
+          fechaDesde: fechas.desde,
+          fechaHasta: fechas.hasta,
+          horasCertificadas: d.horasCertificadas,
           rp: contrato.rp,
           rubro: contrato.rubro,
           valorEjecutado: d.valorEjecutado ?? null,
@@ -646,12 +679,13 @@ async function main() {
       estado: "APROBADA_SUPERVISOR" as const,
     },
     {
+      // Coincide con lo que certifica el informe: 120 h x 25.000.
       numero: "CC-2026-003",
       numeroContrato: "OPS-2026-002",
       informe: "INF-2026-003",
       periodo: "2026-10",
       tipo: "PARCIAL" as const,
-      valor: 4_000_000,
+      valor: 3_000_000,
       ejecucion: 40,
       estado: "EN_REVISION" as const,
     },
@@ -750,6 +784,27 @@ async function main() {
       firmas: [
         { orden: 1, nombre: "Milayev Gonzalez Rodriguez", cargo: "Gerente" },
         { orden: 2, nombre: "Andres Felipe Mendoza Calderon", cargo: "Contratista" },
+        { orden: 3, nombre: "Yaneth Esperanza Moreno Mora", cargo: "Subgerente - Supervisora" },
+      ],
+    },
+    {
+      // Contrato por horas: 120 de las 160 del mes. Es el acta que prueba que
+      // el prorrateo se imprime y no se paga mes completo por accidente.
+      numero: "ACTA-2026-003",
+      cuenta: "CC-2026-003",
+      estado: "GENERADA_IA" as const,
+      ejecucion: 40,
+      valor: 3_000_000,
+      valorLetras: "TRES MILLONES DE PESOS M/CTE",
+      contenido:
+        "Se certifican 120 horas cumplidas de las 160 horas del mes, de un total de 1.920 horas contratadas, " +
+        "para el periodo de octubre de 2026, conforme a la clausula de pago del contrato OPS-2026-002.",
+      observaciones:
+        "Liquidacion proporcional a horas cumplidas (120 h x $25.000 = $3.000.000). " +
+        "El contratista allego planilla de seguridad social del periodo.",
+      firmas: [
+        { orden: 1, nombre: "Milayev Gonzalez Rodriguez", cargo: "Gerente" },
+        { orden: 2, nombre: "Luz Dary Perez Becerra", cargo: "Contratista" },
         { orden: 3, nombre: "Yaneth Esperanza Moreno Mora", cargo: "Subgerente - Supervisora" },
       ],
     },

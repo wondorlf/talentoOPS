@@ -30,3 +30,8 @@ prisma/*.db
 # Oficio / generación de documentos
 __pycache__/
 *.pyc
+
+# Originales subidos (cédulas, planillas, contratos). NUNCA al repositorio:
+# son datos personales sujetos a la Ley 1581 y además pesan. Su respaldo es
+# un backup aparte, no Git — ver storage/README.md.
+storage/

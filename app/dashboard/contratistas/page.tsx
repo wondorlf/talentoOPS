@@ -14,14 +14,18 @@ import {
 } from "@/components/shared/status-badge";
 import { useDatos, mensajeError } from "@/hooks/use-datos";
 import { listarContratistas } from "@/lib/data/repositorio";
-import type { Contratista } from "@/lib/data/tipos";
+import type { Contratista, TipoPersonal } from "@/lib/data/tipos";
+import { NOMBRE_TIPO } from "@/lib/data/tipos";
 import { formatDate, formatPercent } from "@/lib/format";
 
+// Se arma del catálogo y no a mano: si la lista de chequeo incorpora un
+// perfil, el filtro lo trae solo.
 const FILTROS_TIPO: { valor: string; label: string }[] = [
   { valor: "TODOS", label: "Todos los tipos" },
-  { valor: "MEDICO", label: "Médico" },
-  { valor: "ASISTENCIAL", label: "Asistencial" },
-  { valor: "ADMINISTRATIVO", label: "Administrativo" },
+  ...(Object.entries(NOMBRE_TIPO) as [TipoPersonal, string][]).map(([valor, label]) => ({
+    valor,
+    label,
+  })),
 ];
 
 const FILTROS_ESTADO: { valor: string; label: string }[] = [
