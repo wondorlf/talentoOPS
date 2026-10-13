@@ -89,7 +89,13 @@ export type EstadoDocumento =
   | "VALIDADO"
   | "RECHAZADO"
   | "VENCIDO"
-  | "ILEGIBLE";
+  | "ILEGIBLE"
+  /**
+   * El archivo entró y se guardó, pero no tiene capa de texto: casi siempre un
+   * PDF escaneado. No es lo mismo que `ILEGIBLE`, porque el documento no está
+   * dañado, está sin procesar, y la acción correcta es procesarlo.
+   */
+  | "SIN_TEXTO";
 
 export type EstadoRadicacion =
   | "RADICADA"
@@ -171,6 +177,42 @@ export interface DocumentoCheck {
   vencimiento?: string;
   /** confianza del clasificador IA (0–100) */
   confianza?: number;
+}
+
+/**
+ * Un original subido a un contrato (minuta, CDP, RP, póliza, acta de inicio…).
+ *
+ * `numeroContrato` es lo que el extractor encontró **dentro** del documento, y
+ * `vinculoConfirmado` dice si una persona aceptó que ese número corresponde a
+ * éste contrato. Mientras no se confirme, el documento queda listado pero sin
+ * darse por vinculado: el número detectado es una propuesta, no un hecho.
+ */
+export interface DocumentoContrato {
+  id: string;
+  codigo: string | null;
+  tipo: string;
+  nombreOriginal: string;
+  bytes: number;
+  estado: EstadoDocumento;
+  origenTexto: "NATIVO" | "OCR";
+  confianza: number | null;
+  numeroContrato: string | null;
+  vinculoConfirmado: boolean;
+  creadoEn: string;
+}
+
+/** Detalle de un contrato para su pantalla, con los originales cargados. */
+export interface ContratoDetalle extends Contrato {
+  objeto: string;
+  nitContratante: string | null;
+  cdp: string | null;
+  rp: string | null;
+  rubro: string | null;
+  basePeriodo: string;
+  horasContratadas: number | null;
+  valorHora: number | null;
+  valorAnticipo: number | null;
+  documentos: DocumentoContrato[];
 }
 
 export interface Radicacion {

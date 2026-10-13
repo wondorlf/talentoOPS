@@ -34,6 +34,9 @@ const ESTADO_DOC: Record<
   RECHAZADO: { label: "Rechazado", variant: "danger" },
   VENCIDO: { label: "Vencido", variant: "danger" },
   ILEGIBLE: { label: "Ilegible", variant: "violet" },
+  // No aparece en un checklist de radicación, pero el tipo lo admite y el
+  // mapa es exhaustivo a propósito: si algún día aparece, hay que decidirlo.
+  SIN_TEXTO: { label: "Sin texto", variant: "warning" },
 };
 
 export default function ExpedienteRadicacion() {

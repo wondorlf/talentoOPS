@@ -39,6 +39,7 @@ import type {
   Alerta,
   Contratista,
   Contrato,
+  ContratoDetalle,
   CuentaCobro,
   DocumentoCheck,
   EstadoDocumento,
@@ -250,6 +251,86 @@ export async function listarContratos(): Promise<Contrato[]> {
       ).length,
     };
   });
+}
+
+/**
+ * Detalle de un contrato, con los originales que se le han cargado.
+ *
+ * Los documentos vienen con `numeroContrato` y `vinculoConfirmado`: el
+ * extractor propone el número que leyó dentro del archivo y una persona
+ * confirma. La pantalla debe distinguir los dos, porque un expediente con
+ * diez minutas sin confirmar no está Diez minutas cargadas.
+ */
+export async function obtenerContrato(id: string): Promise<ContratoDetalle | undefined> {
+  await exigirSesion();
+
+  const k = await prisma.contrato.findUnique({
+    where: { id: Number(id) },
+    include: {
+      contratista: { include: { tipoPersonal: { select: { codigo: true } } } },
+      supervisor: { select: { nombres: true, apellidos: true } },
+      actividades: { include: { soportes: { select: { iaValidado: true } } } },
+      documentos: { orderBy: { creadoEn: "desc" } },
+    },
+  });
+  if (!k) return undefined;
+
+  const pesoTotal = k.actividades.reduce((s, a) => s + Number(a.peso), 0) || 1;
+  const pesoEjecutado = k.actividades.reduce((s, a) => {
+    const coherentes = a.soportes.filter((so) => so.iaValidado !== "INCONSISTENTE").length;
+    return s + (coherentes > 0 ? Number(a.peso) : 0);
+  }, 0);
+
+  const meses = Math.max(
+    1,
+    Math.round((k.fechaFin.getTime() - k.fechaInicio.getTime()) / (1000 * 60 * 60 * 24 / 30)),
+  );
+
+  return {
+    id: aId(k.id),
+    numero: k.numero,
+    contratistaId: aId(k.contratistaId),
+    contratista: nombreCompleto(k.contratista),
+    tipoPersonal: k.contratista.tipoPersonal.codigo as TipoPersonal,
+    modalidad: k.modalidad,
+    estado: k.estado,
+    dependencia: k.dependencia ?? "",
+    supervisor: k.supervisor ? nombreCompleto(k.supervisor) : "Sin asignar",
+    valorMensual: Math.round(aNumero(k.valorTotal) / meses),
+    valorTotal: aNumero(k.valorTotal),
+    inicio: aISO(k.fechaInicio),
+    fin: aISO(k.fechaFin),
+    ejecucion: Math.round((pesoEjecutado / pesoTotal) * 100),
+    actividadesTotal: k.actividades.length,
+    actividadesValidadas: k.actividades.filter((a) =>
+      a.soportes.some((so) => so.iaValidado !== "INCONSISTENTE"),
+    ).length,
+    objeto: k.objeto,
+    nitContratante: k.nitContratante ?? null,
+    cdp: k.cdp ?? null,
+    rp: k.rp ?? null,
+    rubro: k.rubro ?? null,
+    basePeriodo: k.basePeriodo,
+    horasContratadas: k.horasContratadas == null ? null : aNumero(k.horasContratadas),
+    valorHora: k.valorHora == null ? null : aNumero(k.valorHora),
+    valorAnticipo: k.valorAnticipo == null ? null : aNumero(k.valorAnticipo),
+    documentos: k.documentos.map((d) => ({
+      id: aId(d.id),
+      codigo: d.codigoChecklist ?? null,
+      tipo: d.tipoDocumento,
+      nombreOriginal: d.nombreOriginal,
+      bytes: d.tamanoBytes,
+      // `estado` ya es del dominio documento, igual que el tipo de UI: no pasa
+      // por ESTADO_CHECKLIST_A_DOCUMENTO, que traduce resultados de checklist
+      // (OK/FALTA/DUDOSO), que es otra cosa.
+      estado: d.estado as EstadoDocumento,
+      origenTexto: d.origenTexto as "NATIVO" | "OCR",
+      confianza: d.iaConfianza == null ? null : aNumero(d.iaConfianza),
+      numeroContrato: d.numeroContrato ?? null,
+      vinculoConfirmado: d.vinculoConfirmado,
+      creadoEn: aISO(d.creadoEn),
+    })),
+  };
 }
 
 /* ------------------------------------------------------------------ */

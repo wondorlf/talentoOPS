@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { Handshake, Plus } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { DataTable, type Columna } from "@/components/shared/data-table";
@@ -111,6 +112,16 @@ export default function Contratos() {
             </span>
           )}
         </div>
+      ),
+    },
+    {
+      key: "acciones",
+      header: "",
+      align: "right",
+      render: (c) => (
+        <Button asChild variant="soft" size="sm" micro>
+          <Link href={`/dashboard/contratos/${c.id}`}>Abrir</Link>
+        </Button>
       ),
     },
   ];
