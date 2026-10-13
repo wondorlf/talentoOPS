@@ -1,3 +1,5 @@
+"use server";
+
 /**
  * Repositorio de datos — **MariaDB vía Prisma**.
  *
@@ -8,9 +10,29 @@
  * Los tipos que devuelve (`lib/data/tipos.ts`) son DTO de presentación:
  * identificadores como `string` (viajan por URL) y campos denormalizados que
  * se calculan aquí. Ver `docs/ARQUITECTURA.md`.
+ *
+ * ## Por qué `"use server"`
+ *
+ * Las pantallas del dashboard son componentes de cliente (usan `useQuery`,
+ * estados de carga y diálogos). Si este módulo fuera un import normal,
+ * `import { prisma } from "./prisma"` viajaría entero al navegador: el build de
+ * `@prisma/client` para navegador existe, compila sin ruido y sólo falla cuando
+ * se ejecuta, con `PrismaClient is unable to run in this browser environment`.
+ * El resultado era que cada página se renderizaba por SSR y luego rompía al
+ * hidratar, enseñando el estado de error en vez de los datos, y se repartían
+ * ~2 MB de runtime inútiles en una red local de hospital.
+ *
+ * Con `"use server"` Next.js reemplaza cada export por un stub que hace una
+ * petición al servidor. La ruta de importación, las firmas y los DTO no
+ * cambian: sólo se añade un ida y vuelta por consulta, que en local es
+ * despreciable frente a una consulta a MariaDB.
+ *
+ * Restricción que impone la directiva: **todos los exports deben ser funciones
+ * `async`**. Los helpers de este archivo no se exportan.
  */
 
 import { prisma } from "./prisma";
+import { leerSesion } from "@/lib/sesion";
 import type {
   Acta,
   Alerta,
@@ -65,6 +87,25 @@ const ESTADO_RADICACION: Record<string, EstadoRadicacion> = {
 const nombreCompleto = (c: { nombres: string; apellidos: string }) =>
   `${c.nombres} ${c.apellidos}`.trim();
 
+/**
+ * Blindaje de todas las consultas del dashboard.
+ *
+ * Los Server Actions son endpoints POST alcanzables directamente por URL: el
+ * redirect del `app/dashboard/layout.tsx` protege el HTML pero **no** estas
+ * llamadas, así que sin ésta cualquier visitante podría leer contratos,
+ * documentos y datos personales de los contratistas sin iniciar sesión.
+ *
+ * Se exige la sesión aquí, en un solo sitio, para que ninguna función se
+ * olvide de hacerlo.
+ */
+async function exigirSesion() {
+  const sesion = await leerSesion();
+  if (!sesion) {
+    throw new Error("La sesión expiró. Vuelve a iniciar sesión para continuar.");
+  }
+  return sesion;
+}
+
 /* ------------------------------------------------------------------ */
 /* Contratistas                                                        */
 /* ------------------------------------------------------------------ */
@@ -91,6 +132,8 @@ function resumirDocumentos(
 }
 
 export async function listarContratistas(): Promise<Contratista[]> {
+  await exigirSesion();
+
   const requeridosPorTipo = await prisma.checklistItem.groupBy({
     by: ["documentoEsperado"],
     where: { obligatorio: true, checklist: { activo: true } },
@@ -123,6 +166,8 @@ export async function listarContratistas(): Promise<Contratista[]> {
 }
 
 export async function obtenerContratista(id: string): Promise<Contratista | undefined> {
+  await exigirSesion();
+
   const requeridosPorTipo = await prisma.checklistItem.groupBy({
     by: ["documentoEsperado"],
     where: { obligatorio: true, checklist: { activo: true } },
@@ -159,6 +204,8 @@ export async function obtenerContratista(id: string): Promise<Contratista | unde
 /* ------------------------------------------------------------------ */
 
 export async function listarContratos(): Promise<Contrato[]> {
+  await exigirSesion();
+
   const filas = await prisma.contrato.findMany({
     include: {
       contratista: { include: { tipoPersonal: { select: { codigo: true } } } },
@@ -270,6 +317,8 @@ function aRadicacionDTO(r: {
 }
 
 export async function listarRadicaciones(): Promise<Radicacion[]> {
+  await exigirSesion();
+
   const filas = await prisma.radicacion.findMany({
     include: incluirChecklist,
     orderBy: { creadoEn: "desc" },
@@ -278,6 +327,8 @@ export async function listarRadicaciones(): Promise<Radicacion[]> {
 }
 
 export async function obtenerRadicacion(id: string): Promise<Radicacion | undefined> {
+  await exigirSesion();
+
   const r = await prisma.radicacion.findUnique({
     where: { id: Number(id) },
     include: incluirChecklist,
@@ -290,6 +341,8 @@ export async function obtenerRadicacion(id: string): Promise<Radicacion | undefi
 /* ------------------------------------------------------------------ */
 
 export async function listarInformes(): Promise<Informe[]> {
+  await exigirSesion();
+
   const filas = await prisma.informe.findMany({
     include: {
       contrato: { select: { numero: true } },
@@ -314,6 +367,8 @@ export async function listarInformes(): Promise<Informe[]> {
 }
 
 export async function listarCuentas(): Promise<CuentaCobro[]> {
+  await exigirSesion();
+
   const filas = await prisma.cuentaCobro.findMany({
     include: {
       contrato: { select: { numero: true, contratista: { select: { nombres: true, apellidos: true } } } },
@@ -337,6 +392,8 @@ export async function listarCuentas(): Promise<CuentaCobro[]> {
 }
 
 export async function listarActas(): Promise<Acta[]> {
+  await exigirSesion();
+
   const filas = await prisma.acta.findMany({
     include: {
       cuentaCobro: { select: { tipo: true } },
@@ -377,6 +434,8 @@ function aNombrePeriodo(periodo: string): string {
 /* ------------------------------------------------------------------ */
 
 export async function listarAlertas(): Promise<Alerta[]> {
+  await exigirSesion();
+
   const filas = await prisma.alerta.findMany({
     orderBy: [
       { atendida: "asc" },
@@ -397,6 +456,8 @@ export async function listarAlertas(): Promise<Alerta[]> {
 }
 
 export async function listarKpis(): Promise<Kpi[]> {
+  await exigirSesion();
+
   const [contratosActivos, alertasAbiertas, actasPorFirmar, cobrosMes] = await Promise.all([
     prisma.contrato.count({ where: { estado: "EN_EJECUCION" } }),
     prisma.alerta.count({ where: { atendida: false } }),
