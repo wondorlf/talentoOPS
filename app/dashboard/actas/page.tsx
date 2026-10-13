@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { FileSignature, FileText, Sparkles, Stamp } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { DataTable, type Columna } from "@/components/shared/data-table";
@@ -83,8 +84,8 @@ export default function Actas() {
       header: "",
       align: "right",
       render: (a) => (
-        <Button variant="soft" size="sm" micro onClick={() => toast.info(`Abriendo ${a.numero} (demo).`)}>
-          Abrir
+        <Button asChild variant="soft" size="sm" micro>
+          <Link href={`/dashboard/actas/${a.id}`}>Abrir</Link>
         </Button>
       ),
     },

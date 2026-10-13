@@ -17,8 +17,11 @@ async function main() {
     console.log(`  ${String(n).padStart(12).replace(/\B(?=(\d{3})+(?!\d))/g, ".")} → ${valorEnLetras(n)}`);
   }
 
-  // 2. Generar el acta real de la base
-  for (const id of [1, 2]) {
+  // 2. Generar los actas reales de la base.
+  //
+  // El 3 es el que importa: es el único por horas, y comprueba que el
+  // prorrateo imprime 120 h x 25.000 = 3.000.000 y no el mes completo.
+  for (const id of [1, 2, 3]) {
     const datos = await cargarDatosActa(id);
     if (!datos) {
       console.log(`\nActa ${id}: no existe`);
@@ -27,6 +30,16 @@ async function main() {
     console.log(`\n— acta ${id}: ${datos.numero} (${datos.tipo}) —`);
     console.log(`  contrato      : ${datos.contrato.numero}`);
     console.log(`  contratista   : ${datos.contrato.contratista}`);
+    console.log(`  base periodo  : ${datos.periodo?.nombreBase ?? "(sin periodo)"}`);
+    console.log(`  etiqueta      : ${datos.periodo?.etiqueta ?? "—"}`);
+    console.log(`  proporcional  : ${datos.periodo?.proporcional ?? "—"}`);
+    console.log(`  horas cert.   : ${datos.periodo?.horasCertificadas ?? "—"}`);
+    console.log(`  valor esperado: ${datos.periodo?.valorEsperado ?? "—"}`);
+    console.log(`  valor a pagar : ${datos.valorAPagar}`);
+    console.log(`  descuadre     : ${
+      datos.periodo ? datos.valorAPagar - datos.periodo.valorEsperado : "sin periodo"
+    }`);
+    console.log(`  advertencia   : ${datos.periodo?.advertencia ?? "ninguna"}`);
     console.log(`  saldo         : ${datos.balance.saldoPorEjecutar}`);
     console.log(`  cuadra        : ${datos.balance.cuadra}`);
     console.log(`  actividades   : ${datos.actividades.length}`);

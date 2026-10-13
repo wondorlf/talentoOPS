@@ -33,6 +33,7 @@
 
 import { prisma } from "./prisma";
 import { leerSesion } from "@/lib/sesion";
+import { cargarDatosActa, type DatosActa } from "../actas/datos";
 import type {
   Acta,
   Alerta,
@@ -414,6 +415,25 @@ export async function listarActas(): Promise<Acta[]> {
     fecha: aISO(a.creadoEn),
     borradorIA: a.estado === "GENERADA_IA",
   }));
+}
+
+/**
+ * Vista en pantalla de un acta, con el **mismo** `DatosActa` que alimenta el
+ * `.xlsx` y el PDF.
+ *
+ * Es el punto donde la regla de negocio se expone a la persona que firma: la
+ * base del periodo, las horas certificadas, el valor que la cláusula de pago
+ * dice que corresponde y cualquier descuadre contra la cuenta de cobro. Como
+ * las tres salidas (pantalla, Excel, PDF) leen ésta función, no puede haber un
+ * número distinto en cada una.
+ */
+export async function obtenerActaDetalle(id: string): Promise<DatosActa | null> {
+  await exigirSesion();
+
+  const actaId = Number(id);
+  if (!Number.isInteger(actaId) || actaId <= 0) return null;
+
+  return cargarDatosActa(actaId);
 }
 
 /** '2026-09' → 'Septiembre 2026' (es-CO, sin depender de la zona horaria). */
