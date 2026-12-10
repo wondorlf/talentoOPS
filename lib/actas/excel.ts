@@ -23,6 +23,7 @@ const BORDE = {
 
 const AZUL = "FF1E293B"; // slate-800, para encabezados de tabla
 const GRIS_CLARO = "FFF1F5F9"; // slate-100, para filas clave del balance
+const FONT = "Calibri"; // fuente por defecto de Excel, heredada por el resto del libro
 
 const COP = '"$"#,##0';
 const moneda = new Intl.NumberFormat("es-CO", {
@@ -198,9 +199,12 @@ export async function construirExcelActa(datos: DatosActa): Promise<Uint8Array> 
     f += 1;
   }
 
-  /* --- 4. Planillas de seguridad social --- */
+  /* --- 3. Planillas de seguridad social --- */
+  // La ausencia de planillas también es información que debe imprimirse: un
+  // acta sin sustento de seguridad social no puede parecer igual que una con.
+  let numSeccion = 2;
   if (datos.planillas.length) {
-    seccion(ws, f++, "3. APORTES AL SISTEMA DE SEGURIDAD SOCIAL");
+    seccion(ws, f++, `${++numSeccion}. APORTES AL SISTEMA DE SEGURIDAD SOCIAL`);
     ws.mergeCells(f, 4, f, 6);
     cabeceraTabla(ws, f++, [
       ["PLANILLA No.", 1],
@@ -228,8 +232,71 @@ export async function construirExcelActa(datos: DatosActa): Promise<Uint8Array> 
     f += 1;
   }
 
-  /* --- 5. Balance financiero --- */
-  seccion(ws, f++, `${datos.planillas.length ? "4" : "3"}. BALANCE FINANCIERO`);
+  /* --- Control del 40 % de seguridad social --- */
+  // Se imprime siempre, y se imprime con sus tres montos: acreditado, sin
+  // verificar y rechazado. Un sólo total oculta la diferencia entre "no pagó"
+  // y "pagó y nadie revisó", que son dos acciones distintas.
+  seccion(ws, f++, `${++numSeccion}. CONTROL DEL 40 % DE SEGURIDAD SOCIAL (ART. 244 LEY 1955 DE 2019)`);
+  for (const [titulo, ev] of [
+    ["DEL PERIODO QUE CERTIFICA ESTE ACTA", datos.seguridadSocial],
+    ["AL CIERRE DEL CONTRATO", datos.seguridadSocialCierre],
+  ] as const) {
+    if (!ev) continue;
+
+    ws.mergeCells(f, 1, f, 8);
+    const t = ws.getCell(f, 1);
+    t.value = titulo;
+    t.font = { name: FONT, size: 10, bold: true, color: { argb: "FF334155" } };
+    t.alignment = { vertical: "middle" };
+    ws.getRow(f).height = 18;
+    f += 1;
+
+    for (const [etiqueta, valor, color] of [
+      ["EXIGIDO (40 %)", ev.exigido, "FF1E293B"],
+      ["ACREDITADO (VERIFICADO)", ev.aportado, ev.cumple ? "FF047857" : "FFB91C1C"],
+      ["SIN VERIFICAR — NO CUENTA", ev.sinVerificar, "FFB45309"],
+      ["RECHAZADO — NO CUENTA", ev.rechazado, "FFB91C1C"],
+      [ev.cumple ? "EXCEDENTE" : "FALTANTE", Math.abs(ev.diferencia), ev.cumple ? "FF047857" : "FFB91C1C"],
+    ] as const) {
+      if (etiqueta.includes("SIN VERIFICAR") && ev.sinVerificar === 0) continue;
+      if (etiqueta.includes("RECHAZADO") && ev.rechazado === 0) continue;
+
+      ws.mergeCells(f, 1, f, 4);
+      ws.mergeCells(f, 5, f, 8);
+      const e = ws.getCell(f, 1);
+      e.value = etiqueta;
+      e.font = { name: FONT, size: 10, color: { argb: "FF475569" } };
+      e.alignment = { vertical: "middle" };
+
+      const v = ws.getCell(f, 5);
+      v.value = valor;
+      v.numFmt = COP;
+      v.font = { name: FONT, size: 10, bold: true, color: { argb: color } };
+      v.alignment = { vertical: "middle", horizontal: "right" };
+
+      for (const col of [1, 4, 5, 8]) ws.getCell(f, col).border = BORDE;
+      ws.getRow(f).height = 16;
+      f += 1;
+    }
+
+    ws.mergeCells(f, 1, f, 8);
+    const r = ws.getCell(f, 1);
+    r.value = `RESULTADO: ${ev.cumple ? "CUMPLE" : "NO CUMPLE"}${
+      ev.observacion ? ` — ${ev.observacion}` : ""
+    }`;
+    r.font = {
+      name: FONT,
+      size: 9,
+      italic: true,
+      color: { argb: ev.cumple ? "FF047857" : "FFB91C1C" },
+    };
+    r.alignment = { vertical: "middle", wrapText: true };
+    ws.getRow(f).height = 28;
+    f += 2;
+  }
+
+  /* --- Balance financiero --- */
+  seccion(ws, f++, `${++numSeccion}. BALANCE FINANCIERO`);
   ws.mergeCells(f, 3, f, 4);
   ws.mergeCells(f, 5, f, 6);
   ws.mergeCells(f, 7, f, 8);
@@ -299,7 +366,7 @@ export async function construirExcelActa(datos: DatosActa): Promise<Uint8Array> 
   f += 2;
 
   /* --- 6. Disposición de pago --- */
-  seccion(ws, f++, `${datos.planillas.length ? "5" : "4"}. DISPOSICIÓN DE PAGO`);
+  seccion(ws, f++, `${++numSeccion}. DISPOSICIÓN DE PAGO`);
   filaClave(ws, f++, "REGISTRO PRESUPUESTAL", datos.presupuesto.rp ?? "N/A");
   filaClave(ws, f++, "RUBRO", datos.presupuesto.rubro ?? "N/A");
   filaClave(ws, f++, "VALOR A PAGAR PRESENTE ACTA", datos.valorAPagar);

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
 import { ChevronRight, LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { navParaRol, ROL_LABEL } from "@/lib/navigation";
@@ -22,7 +23,20 @@ export function Sidebar({
   className?: string;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const [saliendo, setSaliendo] = useState(false);
   const secciones = navParaRol(rol);
+
+  async function cerrarSesion() {
+    setSaliendo(true);
+    try {
+      await fetch("/api/sesion", { method: "DELETE" });
+    } finally {
+      onNavigate?.();
+      router.push("/login");
+      router.refresh();
+    }
+  }
 
   const esActivo = (href: string) =>
     href === "/dashboard" ? pathname === href : pathname.startsWith(href);
@@ -98,15 +112,16 @@ export function Sidebar({
       </div>
 
       <div className="shrink-0 border-t border-slate-200 p-3">
-        <Link
-          href="/login"
-          onClick={onNavigate}
-          className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-800"
+        <button
+          type="button"
+          onClick={cerrarSesion}
+          disabled={saliendo}
+          className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-800 disabled:opacity-60"
         >
           <LogOut className="h-4 w-4 text-slate-400" aria-hidden="true" />
-          <span>Cerrar sesión</span>
+          <span>{saliendo ? "Cerrando…" : "Cerrar sesión"}</span>
           <ChevronRight className="ml-auto h-3.5 w-3.5 text-slate-300" aria-hidden="true" />
-        </Link>
+        </button>
         <p className="px-3 pt-2 text-[10px] uppercase tracking-widest text-slate-400">
           {ROL_LABEL[rol]}
         </p>

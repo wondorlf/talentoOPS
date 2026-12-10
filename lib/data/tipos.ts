@@ -159,9 +159,11 @@ export interface Contrato {
   supervisor: string;
   valorMensual: number;
   valorTotal: number;
+  /** Dinero ejecutado en los informes no rechazados. */
+  valorEjecutado: number;
   inicio: string;
   fin: string;
-  /** % de ejecución calculado */
+  /** % de avance económico calculado */
   ejecucion: number;
   actividadesTotal: number;
   actividadesValidadas: number;
@@ -230,10 +232,45 @@ export interface Radicacion {
   documentos: DocumentoCheck[];
 }
 
+/** Un requisito del checklist tal como está guardado en la base. */
+export interface ItemChecklistDb {
+  id: string;
+  orden: number;
+  referencia: string | null;
+  seccion: "REQUISITOS_MINIMOS" | "DOCUMENTOS_CONTRACTUALES" | "POR_ADICION";
+  nombre: string;
+  codigo: string;
+  obligatorio: boolean;
+  requiereVencimiento: boolean;
+  vigenciaMeses: number | null;
+  aplicaA: string | null;
+  resultadoEsperado: string | null;
+}
+
+/** Checklist activo de un tipo de personal, con sus requisitos. */
+export interface ChecklistPersonal {
+  checklistId: string;
+  tipo: TipoPersonal;
+  tipoNombre: string;
+  nombre: string;
+  version: number;
+  items: ItemChecklistDb[];
+}
+
+/** Usuario del sistema con sus roles reales, para la administración. */
+export interface UsuarioLista {
+  id: string;
+  nombre: string;
+  email: string;
+  roles: Rol[];
+  activo: boolean;
+}
+
 export interface Informe {
   id: string;
   numero: string;
   contrato: string;
+  contratistaId: string;
   contratista: string;
   periodo: string;
   estado: EstadoInforme;
@@ -243,23 +280,55 @@ export interface Informe {
   fecha: string;
 }
 
+/** Anexo cargado a un informe mensual (actas, planillas, evidencias…). */
+export interface SoporteInforme {
+  id: string;
+  descripcion: string;
+  nombreArchivo: string;
+  bytes?: number;
+  fechaActividad?: string;
+  iaValidado: "PENDIENTE" | "COHERENTE" | "INCONSISTENTE";
+  confianza?: number;
+  creadoEn: string;
+  actualizadoEn: string;
+}
+
+/** Informe con sus datos editables y la lista de anexos. */
+export interface InformeDetalle extends Informe {
+  contratoId: string;
+  tipo: "PARCIAL" | "FINAL";
+  periodoISO: string;
+  fechaDesde?: string;
+  fechaHasta?: string;
+  horasCertificadas?: number;
+  valorPagado?: number;
+  rp: string | null;
+  rubro: string | null;
+  descripcion: string;
+  soportesDetalle: SoporteInforme[];
+}
+
 export interface CuentaCobro {
   id: string;
   numero: string;
   tipo: "PARCIAL" | "FINAL";
   contrato: string;
+  contratistaId: string;
   contratista: string;
   periodo: string;
   valor: number;
   estado: EstadoCobro;
   fecha: string;
   ejecucion: number;
+  /** Ya tiene acta de supervisión: impide generar una segunda. */
+  tieneActa: boolean;
 }
 
 export interface Acta {
   id: string;
   numero: string;
   contrato: string;
+  contratistaId: string;
   contratista: string;
   tipo: "PARCIAL" | "FINAL";
   estado: EstadoActa;
@@ -270,13 +339,51 @@ export interface Acta {
   borradorIA: boolean;
 }
 
+/** Un original del expediente del contratista (hoja de vida, cédula, títulos…). */
+export interface DocumentoExpediente {
+  id: string;
+  /** Código crudo del catálogo (`HOJA_DE_VIDA`, `CEDULA`, `RETHUS`…). */
+  codigo: string;
+  /** Nombre legible para la pantalla. */
+  nombre: string;
+  estado: EstadoDocumento;
+  vencimiento?: string;
+  confianza?: number;
+  nombreArchivo?: string;
+  bytes?: number;
+  creadoEn: string;
+}
+
+/**
+ * Expediente completo de un contratista: responde "¿quién es esta persona y
+ * qué ha ejecutado?" sin obligar a saltar entre módulos.
+ *
+ * `documentos` son los originales cargados; `radicaciones` trae el checklist
+ * que la IA clasificó en cada carpeta, que es donde vive el detalle de la hoja
+ * de vida y de los requisitos faltantes.
+ */
+export interface ExpedienteContratista {
+  contratista: Contratista;
+  documentos: DocumentoExpediente[];
+  radicaciones: Radicacion[];
+  contratos: Contrato[];
+  informes: Informe[];
+  cuentas: CuentaCobro[];
+  actas: Acta[];
+}
+
 export interface Alerta {
   id: string;
+  tipo: string;
   severidad: SeveridadAlerta;
   titulo: string;
   detalle: string;
   fecha: string;
+  /** Etiqueta legible: "CONTRATISTA #3". */
   entidad: string;
+  /** Tipo real y su identificador, para poder abrir el registro. */
+  entidadTipo: string | null;
+  entidadId: string | null;
   leida: boolean;
 }
 

@@ -2,25 +2,34 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { FolderOpen, Sparkles, Upload } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { FolderOpen, Plus } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { DataTable, type Columna } from "@/components/shared/data-table";
 import { Alert } from "@/components/shared/alert";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { EstadoRadicacionBadge, TipoPersonalBadge } from "@/components/shared/status-badge";
 import { useDatos, mensajeError } from "@/hooks/use-datos";
-import { listarRadicaciones } from "@/lib/data/repositorio";
-import type { Radicacion } from "@/lib/data/tipos";
+import { useSesion } from "@/hooks/use-sesion";
+import { listarContratistas, listarRadicaciones } from "@/lib/data/repositorio";
+import { crearRadicacion } from "@/lib/data/escrituras";
+import type { Contratista, Radicacion } from "@/lib/data/tipos";
+import { NOMBRE_TIPO } from "@/lib/data/tipos";
 import { formatDate, formatPercent } from "@/lib/format";
+import { toast } from "sonner";
 
 const ESTADOS = [
   { valor: "TODOS", label: "Todos los estados" },
-  { valor: "EN_ANALISIS_IA", label: "Analizando con IA" },
+  { valor: "RADICADA", label: "Radicada" },
   { valor: "CON_FALTANTES", label: "Con faltantes" },
   { valor: "COMPLETA", label: "Completa" },
+  { valor: "APROBADA", label: "Aprobada" },
   { valor: "DEVUELTA", label: "Devuelta" },
 ];
 
@@ -31,6 +40,45 @@ export default function Radicaciones() {
   );
   const [busqueda, setBusqueda] = useState("");
   const [estado, setEstado] = useState("TODOS");
+
+  const queryClient = useQueryClient();
+  const router = useRouter();
+  const sesion = useSesion();
+  const contratistas = useDatos<Contratista[]>(["contratistas"], listarContratistas);
+  const puedeCrear =
+    sesion.data?.roles.some(
+      (r) => r === "ADMIN" || r === "TALENTO_HUMANO" || r === "SECRETARIA" || r === "SUPERVISOR",
+    ) ?? false;
+
+  const [nuevoAbierto, setNuevoAbierto] = useState(false);
+  const [contratistaId, setContratistaId] = useState("");
+  const [guardando, setGuardando] = useState(false);
+
+  async function guardarRadicacion() {
+    if (!contratistaId) {
+      toast.error("Selecciona el contratista.");
+      return;
+    }
+    setGuardando(true);
+    try {
+      const { id, radicado } = await crearRadicacion({ contratistaId });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["radicaciones"] }),
+        queryClient.invalidateQueries({ queryKey: ["contratistas"] }),
+        queryClient.invalidateQueries({ queryKey: ["kpis"] }),
+      ]);
+      setNuevoAbierto(false);
+      setContratistaId("");
+      toast.success(`Radicación ${radicado} creada con el checklist del perfil.`);
+      router.push(`/dashboard/radicaciones/${id}`);
+    } catch (e) {
+      toast.error(mensajeError(e));
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  const disponibles = (contratistas.data ?? []).filter((c) => c.estado !== "INACTIVO");
 
   const filas = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
@@ -118,14 +166,11 @@ export default function Radicaciones() {
         title="Radicaciones"
         description="Recepción de carpetas escaneadas. La IA hace OCR, clasifica cada documento y lo contrasta con el checklist del tipo de personal."
         actions={
-          <>
-            <Button variant="secondary">
-              <Upload className="h-4 w-4" /> Subir carpeta (PDF)
+          puedeCrear && (
+            <Button onClick={() => setNuevoAbierto(true)}>
+              <Plus className="h-4 w-4" /> Nuevo radicado
             </Button>
-            <Button>
-              <Sparkles className="h-4 w-4" /> Analizar con IA
-            </Button>
-          </>
+          )
         }
       />
 
@@ -170,14 +215,58 @@ export default function Radicaciones() {
           onReintentar={() => refetch()}
           vacioIcono={FolderOpen}
           vacioTitulo="Sin radicaciones"
-          vacioDescripcion="Sube la primera carpeta escaneada para iniciar el análisis."
+          vacioDescripcion="Crea la primera radicación para iniciar el checklist del contratista."
           vacioAccion={
-            <Button>
-              <Upload className="h-4 w-4" /> Subir carpeta
-            </Button>
+            puedeCrear ? (
+              <Button onClick={() => setNuevoAbierto(true)}>
+                <Plus className="h-4 w-4" /> Nuevo radicado
+              </Button>
+            ) : undefined
           }
         />
       </Card>
+
+      <Dialog open={nuevoAbierto} onOpenChange={setNuevoAbierto}>
+        <DialogContent
+          title="Nuevo radicado"
+          description="Se genera el consecutivo y se copia el checklist activo del tipo de personal del contratista."
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor="r-contratista" required>
+              Contratista
+            </Label>
+            <Select
+              id="r-contratista"
+              value={contratistaId}
+              onChange={(e) => setContratistaId(e.target.value)}
+            >
+              <option value="">Selecciona un contratista…</option>
+              {disponibles.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nombres} {c.apellidos} · {c.documento} · {NOMBRE_TIPO[c.tipoPersonal] ?? c.tipoPersonal}
+                </option>
+              ))}
+            </Select>
+            {disponibles.length === 0 && !contratistas.isLoading && (
+              <p className="text-xs text-amber-600">
+                No hay contratistas disponibles. Crea uno primero en Contratistas.
+              </p>
+            )}
+            <p className="text-xs text-slate-400">
+              El radicado queda en estado RADICADA y todos los requisitos en pendiente hasta que se
+              validen uno por uno.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setNuevoAbierto(false)} disabled={guardando}>
+              Cancelar
+            </Button>
+            <Button onClick={guardarRadicacion} loading={guardando} disabled={!contratistaId}>
+              <Plus className="h-4 w-4" /> Crear radicado
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

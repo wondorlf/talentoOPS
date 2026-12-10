@@ -1,0 +1,2079 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TalentoOPS IA — Mockup Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&display=swap" rel="stylesheet">
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --primary:#2563EB; --primary-hover:#1D4ED8; --primary-soft:#DBEAFE; --primary-tint:rgba(37,99,235,0.10);
+    --ink:#0F172A; --fg:#0F172A; --muted:#64748B; --muted-strong:#475569;
+    --card:#FFFFFF; --bg:#F8FAFC; --border:#E2E8F0; --subtle:#F1F5F9;
+    --success:#059669; --success-soft:#D1FAE5;
+    --warning:#D97706; --warning-soft:#FEF3C7;
+    --danger:#DC2626; --danger-soft:#FEE2E2;
+    --info:#2563EB; --info-soft:#DBEAFE;
+    --radius:12px; --radius-lg:16px; --shadow-sm:0 1px 2px rgba(0,0,0,0.05);
+    --font:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+    --sidebar-w:256px; --header-h:56px;
+    color-scheme:light;
+  }
+  html,body{height:100%;font-family:var(--font);background:var(--bg);color:var(--fg);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
+  a{color:var(--primary);text-decoration:none}a:hover{text-decoration:underline}
+  button{font-family:inherit;font-size:inherit;cursor:pointer;border:none;background:none}
+  input,select,textarea{font-family:inherit;font-size:inherit}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  .app{display:flex;height:100vh;overflow:hidden}
+  .sidebar{width:var(--sidebar-w);flex-shrink:0;background:#fff;border-right:1px solid var(--border);display:flex;flex-direction:column;height:100vh;position:fixed;top:0;left:0;z-index:40;transition:transform .2s;transform:translateX(-100%)}
+  .sidebar.open{transform:translateX(0)}
+  .sidebar-header{padding:16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px}
+  .sidebar-logo{width:32px;height:32px;border-radius:10px;background:var(--primary);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:16px}
+  .sidebar-title{font-weight:700;color:var(--ink);font-size:15px}
+  .sidebar-version{font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-left:auto}
+  .sidebar-nav{flex:1;overflow-y:auto;padding:12px 8px}
+  .nav-section{margin-bottom:16px}
+  .nav-section-title{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.15em;color:var(--muted);padding:0 12px 6px}
+  .nav-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;color:var(--muted-strong);font-weight:500;font-size:14px;transition:all .15s;text-decoration:none}
+  .nav-item:hover{background:var(--subtle);color:var(--ink)}
+  .nav-item.active{background:var(--primary-soft);color:var(--primary);font-weight:600}
+  .nav-item.active .nav-icon{color:var(--primary)}
+  .nav-item .nav-icon{width:20px;height:20px;color:var(--muted);flex-shrink:0}
+  .nav-item .nav-badge{margin-left:auto;font-size:10px;font-weight:700;padding:2px 6px;border-radius:999px;background:var(--primary);color:#fff}
+  .nav-item .nav-sub{font-size:11px;color:var(--muted);margin-left:auto;padding:2px 6px;border-radius:999px;background:var(--subtle)}
+  .nav-subitem{padding-left:42px;font-size:13px;color:var(--muted-strong)}
+  .nav-subitem.active{color:var(--primary);font-weight:600}
+  .sidebar-footer{padding:12px;border-top:1px solid var(--border)}
+  .user-info{display:flex;align-items:center;gap:10px}
+  .user-avatar{width:36px;height:36px;border-radius:999px;background:var(--primary-soft);color:var(--primary);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px}
+  .user-name{font-weight:600;color:var(--ink);font-size:13px}
+  .user-role{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+  .mobile-toggle{display:none;position:fixed;top:12px;left:12px;z-index:50;width:44px;height:44px;border-radius:10px;background:#fff;border:1px solid var(--border);align-items:center;justify-content:center;box-shadow:var(--shadow-sm)}
+  .sidebar-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:30;opacity:0;transition:opacity .2s}
+  .sidebar-overlay.open{opacity:1;pointer-events:auto}
+  @media (max-width: 1024px){
+    .mobile-toggle{display:flex}
+  }
+  .main{flex:1;margin-left:0;display:flex;flex-direction:column;height:100vh;overflow:hidden;transition:margin-left .2s}
+  @media (min-width: 1025px){
+    .main{margin-left:var(--sidebar-w)}
+    .sidebar{transform:translateX(0)}
+    .sidebar-overlay{display:none!important}
+  }
+  .header{height:var(--header-h);background:#fff;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 24px;position:sticky;top:0;z-index:20}
+  .header-left{display:flex;align-items:center;gap:12px}
+  .header-title{font-weight:600;color:var(--ink);font-size:15px}
+  .header-search{position:relative;display:none}
+  .header-search input{width:280px;padding:8px 12px 8px 36px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--fg);font-size:13px}
+  .header-search input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 2px var(--primary-tint)}
+  .header-search svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--muted);width:18px;height:18px}
+  .header-right{display:flex;align-items:center;gap:8px}
+  .icon-btn{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--muted);transition:all .15s}
+  .icon-btn:hover{background:var(--subtle);color:var(--ink)}
+  .icon-btn svg{width:20px;height:20px}
+  .avatar-btn{width:40px;height:40px;border-radius:999px;background:var(--primary-soft);color:var(--primary);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px}
+  .content{flex:1;overflow-y:auto;padding:24px 32px 32px}
+  @media (max-width: 1024px){
+    .header-search{display:block}
+    .content{padding:16px}
+  }
+  @media (max-width: 640px){
+    .header{padding:0 12px 0 64px}
+    .header-search{display:none}
+    .content{padding:16px 14px 28px}
+    .page-title{font-size:24px}
+    .page-subtitle{font-size:13px}
+    .kpi-value{font-size:26px}
+  }
+  .page-header{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;margin-bottom:24px;flex-wrap:wrap}
+  .page-header-left{flex:1;min-width:280px}
+  .page-eyebrow{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.2em;color:var(--muted);margin-bottom:4px}
+  .page-title{font-size:28px;font-weight:800;color:var(--ink);line-height:1.2;letter-spacing:-0.02em;margin-bottom:4px}
+  .page-subtitle{font-size:14px;color:var(--muted);max-width:60ch}
+  .page-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 16px;border-radius:8px;font-weight:600;font-size:13px;transition:all .15s;white-space:nowrap;border:1px solid transparent}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn-primary{background:var(--primary);color:#fff;border-color:var(--primary)}
+  .btn-primary:hover:not(:disabled){background:var(--primary-hover)}
+  .btn-secondary{background:#fff;color:var(--ink);border-color:var(--border)}
+  .btn-secondary:hover:not(:disabled){background:var(--subtle)}
+  .btn-soft{background:var(--primary-soft);color:var(--primary);border-color:transparent}
+  .btn-soft:hover:not(:disabled){background:var(--primary-tint)}
+  .btn-ghost{background:transparent;color:var(--muted-strong)}
+  .btn-ghost:hover:not(:disabled){background:var(--subtle);color:var(--ink)}
+  .btn-destructive{background:var(--danger);color:#fff}
+  .btn-destructive:hover:not(:disabled){background:#B91C1C}
+  .btn-sm{padding:6px 12px;font-size:12px}
+  .btn-lg{padding:12px 20px;font-size:14px}
+  .btn-icon{padding:10px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-sm)}
+  .card-header{padding:20px 24px;border-bottom:1px solid var(--border);display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  .card-title{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:4px}
+  .card-title-text{font-size:16px;font-weight:700;color:var(--ink)}
+  .card-desc{font-size:13px;color:var(--muted);margin-top:2px}
+  .card-content{padding:24px}
+  .kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-bottom:24px}
+  .kpi-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px;box-shadow:var(--shadow-sm)}
+  .kpi-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:8px}
+  .kpi-value{font-size:32px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.1;margin-bottom:4px}
+  .kpi-delta{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px}
+  .kpi-delta.pos{background:var(--success-soft);color:var(--success)}
+  .kpi-delta.neg{background:var(--danger-soft);color:var(--danger)}
+  .kpi-delta.neu{background:var(--subtle);color:var(--muted)}
+  .kpi-detail{font-size:11px;color:var(--muted);margin-top:8px}
+  .table-wrap{overflow-x:auto;border-radius:var(--radius);border:1px solid var(--border);background:var(--card)}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  thead{background:var(--subtle)}
+  th{padding:12px 16px;text-align:left;font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);border-bottom:1px solid var(--border);white-space:nowrap}
+  td{padding:12px 16px;border-bottom:1px solid var(--border);color:var(--muted-strong);vertical-align:middle}
+  tbody tr{transition:background .15s}
+  tbody tr:hover{background:var(--primary-tint)}
+  tbody tr:last-child td{border-bottom:none}
+  .table-empty{text-align:center;padding:48px 24px;color:var(--muted)}
+  .table-empty svg{width:48px;height:48px;margin-bottom:12px;color:var(--border)}
+  .badge{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;white-space:nowrap}
+  .badge-success{background:var(--success-soft);color:var(--success)}
+  .badge-warning{background:var(--warning-soft);color:var(--warning)}
+  .badge-danger{background:var(--danger-soft);color:var(--danger)}
+  .badge-info{background:var(--info-soft);color:var(--info)}
+  .badge-neutral{background:var(--subtle);color:var(--muted)}
+  .badge-violet{background:#EDE9FE;color:#6D28D9}
+  .badge-orange{background:#FFEDD5;color:#C2410C}
+  .progress{height:6px;background:var(--border);border-radius:999px;overflow:hidden}
+  .progress-bar{height:100%;background:var(--primary);border-radius:999px;transition:width .3s}
+  .progress-success .progress-bar{background:var(--success)}
+  .progress-warning .progress-bar{background:var(--warning)}
+  .progress-danger .progress-bar{background:var(--danger)}
+  .semaforo{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap}
+  .semaforo-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+  .semaforo-green{background:var(--success-soft);color:var(--success)}.semaforo-green .semaforo-dot{background:var(--success)}
+  .semaforo-amber{background:var(--warning-soft);color:var(--warning)}.semaforo-amber .semaforo-dot{background:var(--warning)}
+  .semaforo-orange{background:#FFEDD5;color:#C2410C}.semaforo-orange .semaforo-dot{background:#F97316}
+  .semaforo-red{background:var(--danger-soft);color:var(--danger)}.semaforo-red .semaforo-dot{background:var(--danger)}
+  .semaforo-gray{background:var(--subtle);color:var(--muted)}.semaforo-gray .semaforo-dot{background:var(--muted)}
+  .alert-item{display:flex;align-items:flex-start;gap:12px;padding:14px;border-radius:var(--radius);border:1px solid var(--border);background:var(--card);transition:all .15s}
+  .alert-item:hover{border-color:var(--muted)}
+  .alert-icon{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  .alert-icon.high{background:var(--danger-soft);color:var(--danger)}
+  .alert-icon.medium{background:var(--warning-soft);color:var(--warning)}
+  .alert-icon.low{background:var(--info-soft);color:var(--info)}
+  .alert-content{flex:1;min-width:0}
+  .alert-title{font-weight:600;color:var(--ink);font-size:13px;margin-bottom:2px}
+  .alert-desc{font-size:12px;color:var(--muted)}
+  .alert-meta{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:11px;color:var(--muted)}
+  .alert-time{font-family:monospace}
+  .modal-overlay{position:fixed;inset:0;background:rgba(15,23,42,0.5);backdrop-filter:blur(4px);z-index:100;display:flex;align-items:center;justify-content:center;padding:24px;opacity:0;visibility:hidden;transition:all .2s}
+  .modal-overlay.open{opacity:1;visibility:visible}
+  .modal{width:100%;max-width:560px;background:var(--card);border-radius:var(--radius-lg);box-shadow:0 25px 50px -12px rgba(0,0,0,0.25);transform:scale(0.95);transition:transform .2s;max-height:90vh;overflow:hidden;display:flex;flex-direction:column}
+  .modal-overlay.open .modal{transform:scale(1)}
+  .modal-header{padding:20px 24px;border-bottom:1px solid var(--border);display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+  .modal-title{font-weight:700;color:var(--ink);font-size:16px}
+  .modal-subtitle{font-size:13px;color:var(--muted);margin-top:2px}
+  .modal-close{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--muted);transition:all .15s}
+  .modal-close:hover{background:var(--subtle);color:var(--ink)}
+  .modal-body{padding:24px;overflow-y:auto}
+  .modal-footer{padding:16px 24px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px}
+  .form-group{margin-bottom:16px}
+  .form-label{display:block;font-size:12px;font-weight:600;color:var(--muted-strong);margin-bottom:6px}
+  .form-input{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:#fff;color:var(--fg);font-size:13px;transition:all .15s}
+  .form-input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 2px var(--primary-tint)}
+  .form-input:disabled{background:var(--bg);color:var(--muted);cursor:not-allowed}
+  .form-select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:36px}
+  .form-hint{font-size:11px;color:var(--muted);margin-top:4px}
+  .form-error{font-size:11px;color:var(--danger);margin-top:4px}
+  .toast-container{position:fixed;top:24px;right:24px;z-index:200;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+  .toast{pointer-events:auto;display:flex;align-items:flex-start;gap:12px;padding:14px 16px;background:#fff;border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 10px 40px rgba(0,0,0,0.15);min-width:300px;max-width:420px;animation:slideIn .3s ease}
+  @keyframes slideIn{from{opacity:0;transform:translateX(100%)}to{opacity:1;transform:translateX(0)}}
+  .toast.success{border-left:4px solid var(--success)}
+  .toast.error{border-left:4px solid var(--danger)}
+  .toast.info{border-left:4px solid var(--info)}
+  .toast-icon{width:24px;height:24px;flex-shrink:0}
+  .toast.success .toast-icon{color:var(--success)}
+  .toast.error .toast-icon{color:var(--danger)}
+  .toast.info .toast-icon{color:var(--info)}
+  .toast-content{flex:1}
+  .toast-title{font-weight:600;color:var(--ink);font-size:13px;margin-bottom:2px}
+  .toast-desc{font-size:12px;color:var(--muted)}
+  .toast-close{color:var(--muted);padding:4px}
+  .login-page{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:linear-gradient(135deg,#0F172A 0%,#1E3A5F 100%)}
+  body.login-mode .sidebar,body.login-mode .header,body.login-mode .mobile-toggle,body.login-mode .sidebar-overlay{display:none!important}
+  body.login-mode .main{margin-left:0}
+  body.login-mode .content{padding:0;overflow:auto}
+  .login-card{width:100%;max-width:420px;background:#fff;border-radius:var(--radius-lg);padding:40px;box-shadow:0 25px 50px -12px rgba(0,0,0,0.4)}
+  .login-header{text-align:center;margin-bottom:32px}
+  .login-logo{width:56px;height:56px;border-radius:14px;background:var(--primary);display:flex;align-items:center;justify-content:center;margin:0 auto 16px;font-size:24px;color:#fff;font-weight:800}
+  .login-title{font-size:28px;font-weight:800;color:var(--ink);letter-spacing:-0.02em;margin-bottom:8px}
+  .login-subtitle{color:var(--muted);font-size:15px}
+  .login-form{display:flex;flex-direction:column;gap:20px}
+  .login-btn{margin-top:8px}
+  .login-footer{margin-top:24px;text-align:center;font-size:12px;color:var(--muted)}
+  .login-footer code{background:var(--subtle);color:var(--ink);padding:2px 6px;border-radius:4px;font-size:11px}
+  .empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:48px 24px;color:var(--muted)}
+  .empty-state svg{width:64px;height:64px;margin-bottom:16px;color:var(--border)}
+  .empty-state-title{font-weight:600;color:var(--ink);font-size:15px;margin-bottom:4px}
+  .empty-state-desc{font-size:13px;max-width:280px;margin-bottom:20px}
+  .tabs{display:flex;border-bottom:1px solid var(--border);margin-bottom:24px;overflow-x:auto}
+  .tab{padding:12px 20px;font-weight:600;font-size:13px;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;transition:all .15s;white-space:nowrap}
+  .tab:hover{color:var(--ink)}
+  .tab.active{color:var(--primary);border-bottom-color:var(--primary)}
+  .grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+  .grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+  .grid-4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+  .grid-2>*,.grid-3>*,.grid-4>*{min-width:0}
+  @media (max-width: 1024px){.grid-2,.grid-3,.grid-4{grid-template-columns:1fr}}
+  .checklist-table td{font-size:12px}
+  .checklist-table .req-badge{font-size:9px;padding:2px 6px;border-radius:4px;background:var(--danger-soft);color:var(--danger);font-weight:700}
+  .confianza-badge{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px}
+  .confianza-high{background:var(--success-soft);color:var(--success)}
+  .confianza-medium{background:var(--warning-soft);color:var(--warning)}
+  .confianza-low{background:var(--danger-soft);color:var(--danger)}
+  .acta-editor{border:1px solid var(--border);border-radius:var(--radius);background:#fff;min-height:400px}
+  .acta-toolbar{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;gap:8px;flex-wrap:wrap}
+  .acta-toolbar button{padding:6px 10px;border-radius:6px;font-size:12px;color:var(--muted-strong);background:transparent;transition:all .15s}
+  .acta-toolbar button:hover{background:var(--subtle);color:var(--ink)}
+  .acta-content{padding:24px;outline:none;min-height:350px;line-height:1.7;font-size:14px;color:var(--ink)}
+  .acta-content:focus{box-shadow:inset 0 0 0 2px var(--primary-tint)}
+  .acta-content[contenteditable="true"]{background:#fff}
+  .acta-content p{margin:0 0 12px}
+  .acta-content strong{color:var(--ink)}
+  .stat-row{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border)}
+  .stat-row:last-child{border-bottom:none}
+  .stat-label{font-size:13px;color:var(--muted-strong)}
+  .stat-value{font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+  .avatar-stack{display:flex}
+  .avatar-stack .avatar{width:32px;height:32px;border-radius:999px;background:var(--primary-soft);color:var(--primary);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:12px;border:2px solid #fff;margin-left:-8px}
+  .avatar-stack .avatar:first-child{margin-left:0}
+  .dropdown{position:relative}
+  .dropdown-menu{position:absolute;top:100%;right:0;min-width:200px;background:#fff;border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 10px 40px rgba(0,0,0,0.15);padding:8px;z-index:50;display:none}
+  .dropdown-menu.open{display:block;animation:fadeIn .15s}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+  .dropdown-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;font-size:13px;color:var(--muted-strong);transition:all .15s;width:100%;text-align:left}
+  .dropdown-item:hover{background:var(--subtle);color:var(--ink)}
+  .dropdown-item.danger{color:var(--danger)}
+  .dropdown-item.danger:hover{background:var(--danger-soft)}
+  .dropdown-divider{height:1px;background:var(--border);margin:8px 0}
+  .checklist-section{margin-bottom:24px}
+  .checklist-section-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+  .checklist-item-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:8px;transition:all .15s;border:1px solid var(--border);margin-bottom:8px;background:#fff}
+  .checklist-item-row:hover{border-color:var(--primary);box-shadow:0 0 0 1px var(--primary-tint)}
+  .checklist-num{font-size:11px;font-weight:700;color:var(--muted);min-width:50px;font-family:monospace}
+  .checklist-name{flex:1;font-size:13px;color:var(--ink)}
+  .checklist-req{font-size:9px;padding:2px 6px;border-radius:4px;background:var(--danger-soft);color:var(--danger);font-weight:700}
+  .checklist-vence{font-size:11px;color:var(--warning);font-weight:600}
+  .checklist-status{width:120px}
+  .js-error-banner{position:fixed;top:0;left:0;right:0;background:var(--danger);color:#fff;padding:12px 24px;z-index:1000;text-align:center;font-weight:600;display:none}
+  .js-error-banner.show{display:block}
+  @media print{
+    .sidebar,.header,.mobile-toggle,.sidebar-overlay,.toast-container,.modal-overlay,.page-actions,.btn,.js-error-banner{display:none!important}
+    .main{margin-left:0;height:auto;overflow:visible}
+    .content{padding:0;overflow:visible}
+    .card{border:none;box-shadow:none;page-break-inside:avoid}
+    .table-wrap{border:none;overflow:visible}
+    tbody tr:hover{background:none}
+    .page-header{border-bottom:1px solid #ccc;margin-bottom:16px;padding-bottom:16px}
+  }
+</style>
+</head>
+<body>
+<div class="js-error-banner" id="jsErrorBanner">Error de JavaScript — abre la consola (F12) para ver detalles</div>
+
+<div class="app" id="app">
+  <aside class="sidebar" id="sidebar" role="navigation" aria-label="Navegación principal">
+    <div class="sidebar-header">
+      <div class="sidebar-logo" aria-hidden="true">T</div>
+      <div>
+        <div class="sidebar-title">TalentoOPS</div>
+        <div class="sidebar-version">v0.2.0 Demo</div>
+      </div>
+    </div>
+    <nav class="sidebar-nav" id="sidebarNav"></nav>
+    <div class="sidebar-footer">
+      <div class="user-info" id="userInfo"></div>
+    </div>
+  </aside>
+  <div class="sidebar-overlay" id="sidebarOverlay" aria-hidden="true"></div>
+
+  <main class="main" role="main">
+    <header class="header" role="banner">
+      <div class="header-left">
+        <button class="mobile-toggle" id="mobileToggle" aria-label="Abrir menú" aria-expanded="false" aria-controls="sidebar">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+        </button>
+        <div class="header-title" id="headerTitle">Panel de control</div>
+      </div>
+      <div class="header-search">
+        <svg aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+        <input type="search" placeholder="Buscar contratos, contratistas, radicados..." aria-label="Búsqueda global">
+      </div>
+      <div class="header-right">
+        <button class="icon-btn" aria-label="Notificaciones"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg></button>
+        <div class="dropdown">
+          <button class="avatar-btn" id="avatarBtn" aria-label="Menú de usuario" aria-expanded="false" aria-haspopup="true">
+            <span id="avatarInitials">AD</span>
+          </button>
+          <div class="dropdown-menu" id="dropdownMenu" role="menu">
+            <div class="dropdown-item" role="menuitem" data-action="profile"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg> Mi perfil</div>
+            <div class="dropdown-item" role="menuitem" data-action="config"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg> Configuración</div>
+            <div class="dropdown-divider"></div>
+            <div class="dropdown-item danger" role="menuitem" data-action="logout"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg> Cerrar sesión</div>
+          </div>
+        </div>
+      </div>
+    </header>
+    <div class="content" id="content"></div>
+  </main>
+</div>
+
+<div class="toast-container" id="toastContainer" aria-live="polite" aria-atomic="true"></div>
+<div class="modal-overlay" id="modalOverlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal" role="document">
+    <div class="modal-header">
+      <div>
+        <h2 class="modal-title" id="modalTitle">Título</h2>
+        <p class="modal-subtitle" id="modalSubtitle"></p>
+      </div>
+      <button class="modal-close" id="modalClose" aria-label="Cerrar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-footer" id="ModalFooter"></div>
+  </div>
+</div>
+
+<script>
+// ============================================
+// ERROR HANDLING WRAPPER
+// ============================================
+function safeExec(fn, fallback) {
+  try { return fn(); } catch (e) {
+    console.error('[TalentoOPS Mockup] Error:', e);
+    document.getElementById('jsErrorBanner').classList.add('show');
+    document.getElementById('jsErrorBanner').textContent = 'Error: ' + e.message + ' — Ver consola (F12)';
+    if (fallback) fallback(e);
+    return null;
+  }
+}
+
+// ============================================
+// DATOS DEMO (espejo del seed real)
+// ============================================
+const DEMO_DATA = safeExec(() => ({
+  user: { nombre: "Administrador", apellidos: "TalentoOPS", email: "admin@tauramena.gov.co", rol: "ADMIN", roles: ["ADMIN"] },
+  kpis: [
+    { label: "Contratos activos", valor: "4", detalle: "en ejecución", icono: "contratos", delta: "+1 vs mes anterior", deltaTipo: "positivo" },
+    { label: "Alertas abiertas", valor: "8", detalle: "3 críticas sin resolver", icono: "alertas", delta: "3 críticas", deltaTipo: "negativo" },
+    { label: "Actas por firmar", valor: "2", detalle: "esperan revisión del supervisor", icono: "actas", delta: "2 borradores IA", deltaTipo: "neutro" },
+    { label: "Cobros del mes", valor: "$ 25.000.000", detalle: "3 cuenta(s) de cobro", icono: "cobros", delta: "+12 %", deltaTipo: "positivo" }
+  ],
+  alertas: [
+    { id: 1, severidad: "ALTA", titulo: "Certificado EPS de Luz Dary Perez Guzman ya venció.", detalle: "Contratista 52987654 - EPS vencida hace 5 días", fecha: "2026-10-10", entidad: "CONTRATISTA #2", leida: false },
+    { id: 2, severidad: "ALTA", titulo: "Jorge Luis Montiel tiene el expediente incompleto: faltan 3 documentos.", detalle: "Faltan RETHUS, SEGURIDAD_SOCIAL, EXPERIENCIA", fecha: "2026-10-09", entidad: "CONTRATISTA #3", leida: false },
+    { id: 3, severidad: "ALTA", titulo: "La planilla de seguridad social de Sandra Milena Ospino no cubre el 40% exigido del periodo 2026-09.", detalle: "IBC declarado $6.000.000 sin soporte frente al cobro", fecha: "2026-10-08", entidad: "CONTRATISTA #4", leida: false },
+    { id: 4, severidad: "MEDIA", titulo: "El certificado de experiencia de Jorge Luis Montiel llegó escaneado ilegible.", detalle: "Documento CERTIFICADO en estado ILEGIBLE", fecha: "2026-10-07", entidad: "CONTRATISTA #3", leida: false },
+    { id: 5, severidad: "MEDIA", titulo: "Hay 1 acta generada por IA esperando revisión del supervisor.", detalle: "ACTA-2026-002 y ACTA-2026-003 en estado GENERADA_IA", fecha: "2026-10-10", entidad: "ACTA", leida: false },
+    { id: 6, severidad: "MEDIA", titulo: "El anexo 1 del informe INF-2026-001 no cuadra con las horas declaradas.", detalle: "IA detectó inconsistencia en soporte OCR", fecha: "2026-10-09", entidad: "INFORME #1", leida: true },
+    { id: 7, severidad: "INFO", titulo: "Certificado ARL de Sandra Milena Ospino vence en 30 días.", detalle: "Vencimiento: 2026-11-09", fecha: "2026-10-10", entidad: "CONTRATISTA #4", leida: true },
+    { id: 8, severidad: "INFO", titulo: "El contrato OPS-2026-001 vence en 45 días.", detalle: "Fecha fin: 2026-12-31", fecha: "2026-10-10", entidad: "CONTRATO #1", leida: true }
+  ],
+  contratistas: [
+    { id: "1", nombres: "Andres Felipe", apellidos: "Mendoza Calderon", documento: "80123456", profesion: "Médico", especialidad: "Medicina interna", tipoPersonal: "MEDICO", email: "andres.mendoza@contratista.gov.co", telefono: "3105551234", estado: "APROBADO", completitud: 100, documentosFaltantes: 0, documentosVencidos: 0, creadoEn: "2026-01-10" },
+    { id: "2", nombres: "Luz Dary", apellidos: "Perez Guzman", documento: "52987654", profesion: "Tecnóloga médica", especialidad: null, tipoPersonal: "ASISTENCIAL", email: "luz.perez@contratista.gov.co", telefono: "3115559876", estado: "APROBADO", completitud: 88, documentosFaltantes: 0, documentosVencidos: 1, creadoEn: "2026-01-12" },
+    { id: "3", nombres: "Jorge Luis", apellidos: "Montiel Sterling", documento: "1003804743", profesion: "Ingeniero de sistemas", especialidad: null, tipoPersonal: "ADMINISTRATIVO", email: "jorge.montiel@contratista.gov.co", telefono: "3125554321", estado: "EN_VERIFICACION", completitud: 63, documentosFaltantes: 3, documentosVencidos: 0, creadoEn: "2026-01-15" },
+    { id: "4", nombres: "Sandra Milena", apellidos: "Ospino Guayacanes", documento: "43765218", profesion: "Enfermera", especialidad: null, tipoPersonal: "PROFESIONAL_ENFERMERIA", email: "sandra.ospino@contratista.gov.co", telefono: "3135557788", estado: "APROBADO", completitud: 100, documentosFaltantes: 0, documentosVencidos: 0, creadoEn: "2026-01-20" }
+  ],
+  contratos: [
+    { id: "1", numero: "OPS-2026-001", contratistaId: "1", contratista: "Andres Felipe Mendoza Calderon", tipoPersonal: "MEDICO", modalidad: "MONTO_FIJO", estado: "EN_EJECUCION", dependencia: "Consulta externa", supervisor: "Maria Elena Castano Rios", valorMensual: 8000000, valorTotal: 96000000, inicio: "2026-01-15", fin: "2026-12-31", ejecucion: 75, actividadesTotal: 3, actividadesValidadas: 2, basePeriodo: "CALENDARIO" },
+    { id: "2", numero: "OPS-2026-002", contratistaId: "2", contratista: "Luz Dary Perez Guzman", tipoPersonal: "ASISTENCIAL", modalidad: "HORAS", estado: "EN_EJECUCION", dependencia: "Laboratorio clínico", supervisor: "Maria Elena Castano Rios", valorMensual: 4000000, valorTotal: 48000000, inicio: "2026-01-15", fin: "2026-12-31", ejecucion: 40, actividadesTotal: 2, actividadesValidadas: 1, basePeriodo: "HORAS", horasContratadas: 1920, valorHora: 25000 },
+    { id: "3", numero: "OPS-2026-003", contratistaId: "3", contratista: "Jorge Luis Montiel Sterling", tipoPersonal: "ADMINISTRATIVO", modalidad: "MONTO_FIJO", estado: "BORRADOR", dependencia: "Sistemas", supervisor: "Maria Elena Castano Rios", valorMensual: 3000000, valorTotal: 36000000, inicio: "2026-01-15", fin: "2026-12-31", ejecucion: 0, actividadesTotal: 2, actividadesValidadas: 0, basePeriodo: "CALENDARIO" },
+    { id: "4", numero: "OPS-2026-004", contratistaId: "4", contratista: "Sandra Milena Ospino Guayacanes", tipoPersonal: "PROFESIONAL_ENFERMERIA", modalidad: "MONTO_FIJO", estado: "EN_EJECUCION", dependencia: "Urgencias", supervisor: "Maria Elena Castano Rios", valorMensual: 6000000, valorTotal: 72000000, inicio: "2026-01-15", fin: "2026-12-31", ejecucion: 80, actividadesTotal: 2, actividadesValidadas: 2, basePeriodo: "CORTE" }
+  ],
+  radicaciones: [
+    { id: "1", radicado: "RAD-2026-0001", contratistaId: "1", contratista: "Andres Felipe Mendoza Calderon", tipoPersonal: "MEDICO", estado: "COMPLETA", fecha: "2026-01-12", documentosDetectados: 35, confianzaPromedio: 94.2, faltantes: 0, vencidos: 0, documentos: [
+      { orden: 1, nombre: "Hoja de vida", requerido: true, requiereVencimiento: false, estado: "VALIDADO", confianza: 96 },
+      { orden: 2, nombre: "Cédula de ciudadanía", requerido: true, requiereVencimiento: false, estado: "VALIDADO", confianza: 99 },
+      { orden: 3, nombre: "Título profesional", requerido: true, requiereVencimiento: false, estado: "VALIDADO", confianza: 98 },
+      { orden: 4, nombre: "RETHUS", requerido: true, requiereVencimiento: true, estado: "VALIDADO", vencimiento: "2027-06-15", confianza: 95 },
+      { orden: 5, nombre: "Especialidad", requerido: true, requiereVencimiento: false, estado: "VALIDADO", confianza: 94 },
+      { orden: 6, nombre: "EPS", requerido: true, requiereVencimiento: true, estado: "VALIDADO", vencimiento: "2026-11-20", confianza: 92 },
+      { orden: 7, nombre: "ARL", requerido: true, requiereVencimiento: true, estado: "VALIDADO", vencimiento: "2026-12-05", confianza: 90 },
+      { orden: 8, nombre: "Seguridad social (40%)", requerido: true, requiereVencimiento: true, estado: "VALIDADO", vencimiento: "2026-10-22", confianza: 88 }
+    ]},
+    { id: "2", radicado: "RAD-2026-0002", contratistaId: "2", contratista: "Luz Dary Perez Guzman", tipoPersonal: "ASISTENCIAL", estado: "CON_FALTANTES", fecha: "2026-01-13", documentosDetectados: 32, confianzaPromedio: 78.5, faltantes: 1, vencidos: 1, documentos: [
+      { orden: 1, nombre: "Hoja de vida", requerido: true, requiereVencimiento: false, estado: "VALIDADO", confianza: 95 },
+      { orden: 2, nombre: "Cédula de ciudadanía", requerido: true, requiereVencimiento: false, estado: "VALIDADO", confianza: 99 },
+      { orden: 3, nombre: "Título profesional", requerido: true, requiereVencimiento: false, estado: "VALIDADO", confianza: 97 },
+      { orden: 4, nombre: "RETHUS", requerido: true, requiereVencimiento: true, estado: "FALTA", confianza: null },
+      { orden: 5, nombre: "EPS", requerido: true, requiereVencimiento: true, estado: "VENCIDO", vencimiento: "2026-10-05", confianza: 90 },
+      { orden: 6, nombre: "ARL", requerido: true, requiereVencimiento: true, estado: "VALIDADO", vencimiento: "2027-01-08", confianza: 85 },
+      { orden: 7, nombre: "Vacunación", requerido: true, requiereVencimiento: false, estado: "VALIDADO", confianza: 88 },
+      { orden: 8, nombre: "Seguridad social (40%)", requerido: true, requiereVencimiento: true, estado: "VALIDADO", vencimiento: "2026-10-18", confianza: 82 }
+    ]},
+    { id: "3", radicado: "RAD-2026-0003", contratistaId: "3", contratista: "Jorge Luis Montiel Sterling", tipoPersonal: "ADMINISTRATIVO", estado: "CON_FALTANTES", fecha: "2026-01-16", documentosDetectados: 22, confianzaPromedio: 72.1, faltantes: 3, vencidos: 0, documentos: [
+      { orden: 1, nombre: "Hoja de vida", requerido: true, requiereVencimiento: false, estado: "VALIDADO", confianza: 94 },
+      { orden: 2, nombre: "Cédula de ciudadanía", requerido: true, requiereVencimiento: false, estado: "VALIDADO", confianza: 98 },
+      { orden: 3, nombre: "Título profesional", requerido: true, requiereVencimiento: false, estado: "VALIDADO", confianza: 96 },
+      { orden: 4, nombre: "Certificado experiencia", requerido: true, requiereVencimiento: false, estado: "ILEGIBLE", confianza: 45 },
+      { orden: 5, nombre: "EPS", requerido: true, requiereVencimiento: true, estado: "VALIDADO", vencimiento: "2026-12-10", confianza: 91 },
+      { orden: 6, nombre: "ARL", requerido: true, requiereVencimiento: true, estado: "VALIDADO", vencimiento: "2026-10-25", confianza: 88 },
+      { orden: 7, nombre: "RETHUS", requerido: true, requiereVencimiento: true, estado: "FALTA", confianza: null },
+      { orden: 8, nombre: "Seguridad social (40%)", requerido: true, requiereVencimiento: true, estado: "FALTA", confianza: null }
+    ]}
+  ],
+  informes: [
+    { id: "1", numero: "INF-2026-001", contrato: "OPS-2026-001", contratista: "Andres Felipe Mendoza Calderon", periodo: "Septiembre 2026", estado: "VALIDADO", soportes: 4, ejecucion: 75, valor: 8000000, fecha: "2026-10-02" },
+    { id: "2", numero: "INF-2026-002", contrato: "OPS-2026-004", contratista: "Sandra Milena Ospino Guayacanes", periodo: "Septiembre 2026", estado: "EN_REVISION", soportes: 3, ejecucion: 80, valor: 6000000, fecha: "2026-10-05" },
+    { id: "3", numero: "INF-2026-003", contrato: "OPS-2026-002", contratista: "Luz Dary Perez Guzman", periodo: "Octubre 2026", estado: "RADICADO", soportes: 2, ejecucion: 40, valor: 3000000, fecha: "2026-11-03" }
+  ],
+  cobros: [
+    { id: "1", numero: "CC-2026-001", tipo: "PARCIAL", contrato: "OPS-2026-001", contratista: "Andres Felipe Mendoza Calderon", periodo: "Septiembre 2026", valor: 8000000, estado: "VALIDADA", fecha: "2026-10-03", ejecucion: 75 },
+    { id: "2", numero: "CC-2026-002", tipo: "PARCIAL", contrato: "OPS-2026-004", contratista: "Sandra Milena Ospino Guayacanes", periodo: "Septiembre 2026", valor: 6000000, estado: "APROBADA_SUPERVISOR", fecha: "2026-10-06", ejecucion: 80 },
+    { id: "3", numero: "CC-2026-003", tipo: "PARCIAL", contrato: "OPS-2026-002", contratista: "Luz Dary Perez Guzman", periodo: "Octubre 2026", valor: 3000000, estado: "EN_REVISION", fecha: "2026-11-04", ejecucion: 40 },
+    { id: "4", numero: "CC-2026-004", tipo: "PARCIAL", contrato: "OPS-2026-001", contratista: "Andres Felipe Mendoza Calderon", periodo: "Agosto 2026", valor: 8000000, estado: "PAGADA", fecha: "2026-09-05", ejecucion: 60 }
+  ],
+  actas: [
+    { id: "1", numero: "ACTA-2026-001", contrato: "OPS-2026-001", contratista: "Andres Felipe Mendoza Calderon", tipo: "PARCIAL", estado: "FIRMADA", ejecucion: 60, valor: 8000000, fecha: "2026-09-05", borradorIA: false },
+    { id: "2", numero: "ACTA-2026-002", contrato: "OPS-2026-001", contratista: "Andres Felipe Mendoza Calderon", tipo: "PARCIAL", estado: "GENERADA_IA", ejecucion: 75, valor: 8000000, fecha: "2026-10-10", borradorIA: true },
+    { id: "3", numero: "ACTA-2026-003", contrato: "OPS-2026-002", contratista: "Luz Dary Perez Guzman", tipo: "PARCIAL", estado: "GENERADA_IA", ejecucion: 40, valor: 3000000, fecha: "2026-11-05", borradorIA: true }
+  ],
+  checklists: [
+    { tipo: "MEDICO", nombre: "Médico", items: 35, modalidad: "TODAS" },
+    { tipo: "MEDICO_ULTRASONIDO", nombre: "Médico especialista en imágenes", items: 36, modalidad: "TODAS" },
+    { tipo: "PROFESIONAL_ENFERMERIA", nombre: "Profesional de enfermería", items: 33, modalidad: "TODAS" },
+    { tipo: "AUXILIAR_ENFERMERIA", nombre: "Auxiliar de enfermería", items: 31, modalidad: "TODAS" },
+    { tipo: "LABORATORIO_CLINICO", nombre: "Laboratorio clínico", items: 29, modalidad: "TODAS" },
+    { tipo: "TECNICO_VACUNACION", nombre: "Técnico en vacunación", items: 28, modalidad: "TODAS" },
+    { tipo: "ASISTENCIAL", nombre: "Personal asistencial", items: 30, modalidad: "TODAS" },
+    { tipo: "ADMINISTRATIVO", nombre: "Personal administrativo", items: 27, modalidad: "TODAS" },
+    { tipo: "CONDUCTOR", nombre: "Conductor", items: 25, modalidad: "TODAS" }
+  ],
+  usuarios: [
+    { id: 1, nombres: "Administrador", apellidos: "TalentoOPS", email: "admin@tauramena.gov.co", documento: "1000000001", rol: "ADMIN", activo: true },
+    { id: 2, nombres: "Maria Elena", apellidos: "Castano Rios", email: "supervisor@tauramena.gov.co", documento: "1000000002", rol: "SUPERVISOR", activo: true },
+    { id: 3, nombres: "Carolina", apellidos: "Buitrago Pineda", email: "talentohumano@tauramena.gov.co", documento: "1000000003", rol: "TALENTO_HUMANO", activo: true },
+    { id: 4, nombres: "Jorge Luis", apellidos: "Montiel Sterling", email: "jorge.montiel@contratista.gov.co", documento: "1003804743", rol: "CONTRATISTA", activo: true },
+    { id: 5, nombres: "Andres Felipe", apellidos: "Mendoza Calderon", email: "andres.mendoza@contratista.gov.co", documento: "80123456", rol: "CONTRATISTA", activo: true },
+    { id: 6, nombres: "Luz Dary", apellidos: "Perez Guzman", email: "luz.perez@contratista.gov.co", documento: "52987654", rol: "CONTRATISTA", activo: true },
+    { id: 7, nombres: "Sandra Milena", apellidos: "Ospino Guayacanes", email: "sandra.ospino@contratista.gov.co", documento: "43765218", rol: "CONTRATISTA", activo: true }
+  ]
+}), () => { console.error('DEMO_DATA failed to initialize'); return {}; });
+
+// ============================================
+// UTILIDADES
+// ============================================
+const fmt = safeExec(() => ({
+  moneda: (v) => new Intl.NumberFormat("es-CO",{style:"currency",currency:"COP",maximumFractionDigits:0}).format(v),
+  fecha: (d) => d ? new Date(d).toLocaleDateString("es-CO",{day:"2-digit",month:"2-digit",year:"numeric"}) : "—",
+  fechaCorta: (d) => d ? new Date(d).toLocaleDateString("es-CO",{day:"2-digit",month:"short",year:"numeric"}) : "—",
+  percent: (n) => `${n}%`,
+  diasHasta: (fechaFin) => {
+    const fin = new Date(fechaFin);
+    const hoy = new Date();
+    hoy.setHours(0,0,0,0);
+    const diff = Math.ceil((fin - hoy) / (1000*60*60*24));
+    return diff;
+  },
+  semaforoClase: (fechaFin) => {
+    const d = fmt.diasHasta(fechaFin);
+    if (d === null) return "semaforo-gray";
+    if (d < 0) return "semaforo-red";
+    if (d <= 7) return "semaforo-orange";
+    if (d <= 30) return "semaforo-amber";
+    return "semaforo-green";
+  },
+  semaforoTexto: (fechaFin) => {
+    const d = fmt.diasHasta(fechaFin);
+    if (d === null) return "Sin vencimiento";
+    if (d < 0) return `Vencido hace ${Math.abs(d)}d`;
+    if (d === 0) return "Vence hoy";
+    return `En ${d} días`;
+  },
+  iniciales: (n,a) => (n?n[0]:"")+(a?a[0]:"").toUpperCase(),
+  estadoContratoBadge: (e) => {
+    const map = { BORRADOR: "badge-neutral", EN_EJECUCION: "badge-success", SUSPENDIDO: "badge-warning", TERMINADO: "badge-info", LIQUIDADO: "badge-neutral" };
+    const label = { BORRADOR:"Borrador", EN_EJECUCION:"En ejecución", SUSPENDIDO:"Suspendido", TERMINADO:"Terminado", LIQUIDADO:"Liquidado" }[e]||e;
+    return `<span class="badge ${map[e]||"badge-neutral"}">${label}</span>`;
+  },
+  estadoInformeBadge: (e) => {
+    const map = { BORRADOR:"badge-neutral", RADICADO:"badge-info", EN_REVISION:"badge-warning", VALIDADO:"badge-success", RECHAZADO:"badge-danger" };
+    const label = { BORRADOR:"Borrador", RADICADO:"Radicado", EN_REVISION:"En revisión", VALIDADO:"Validado", RECHAZADO:"Rechazado" }[e]||e;
+    return `<span class="badge ${map[e]||"badge-neutral"}">${label}</span>`;
+  },
+  estadoCobroBadge: (e) => {
+    const map = { GENERADA:"badge-neutral", EN_REVISION:"badge-warning", APROBADA_SUPERVISOR:"badge-info", VALIDADA:"badge-success", PAGADA:"badge-success", RECHAZADA:"badge-danger" };
+    const label = { GENERADA:"Generada", EN_REVISION:"En revisión", APROBADA_SUPERVISOR:"Aprobada supervisor", VALIDADA:"Validada", PAGADA:"Pagada", RECHAZADA:"Rechazada" }[e]||e;
+    return `<span class="badge ${map[e]||"badge-neutral"}">${label}</span>`;
+  },
+  estadoActaBadge: (e) => {
+    const map = { BORRADOR:"badge-neutral", GENERADA_IA:"badge-warning", EN_REVISION:"badge-warning", FIRMADA:"badge-success", ARCHIVADA:"badge-neutral" };
+    const label = { BORRADOR:"Borrador", GENERADA_IA:"Generada IA", EN_REVISION:"En revisión", FIRMADA:"Firmada", ARCHIVADA:"Archivada" }[e]||e;
+    return `<span class="badge ${map[e]||"badge-neutral"}">${label}</span>`;
+  },
+  estadoRadicacionBadge: (e) => {
+    const map = { RADICADA:"badge-neutral", EN_ANALISIS_IA:"badge-info", CON_FALTANTES:"badge-warning", COMPLETA:"badge-success", APROBADA:"badge-success", DEVUELTA:"badge-danger" };
+    const label = { RADICADA:"Radicada", EN_ANALISIS_IA:"En análisis IA", CON_FALTANTES:"Con faltantes", COMPLETA:"Completa", APROBADA:"Aprobada", DEVUELTA:"Devuelta" }[e]||e;
+    return `<span class="badge ${map[e]||"badge-neutral"}">${label}</span>`;
+  },
+  estadoDocumentoBadge: (e) => {
+    const map = { VALIDADO:"badge-success", PENDIENTE:"badge-neutral", VENCIDO:"badge-danger", ILEGIBLE:"badge-danger", FALTA:"badge-warning", SIN_TEXTO:"badge-warning" };
+    const label = { VALIDADO:"Validado", PENDIENTE:"Pendiente", VENCIDO:"Vencido", ILEGIBLE:"Ilegible", FALTA:"Falta", SIN_TEXTO:"Sin texto" }[e]||e;
+    return `<span class="badge ${map[e]||"badge-neutral"}">${label}</span>`;
+  },
+  confianzaBadge: (c) => {
+    if (c === null || c === undefined) return `<span class="badge badge-neutral">—</span>`;
+    if (c >= 85) return `<span class="confianza-badge confianza-high">${c}%</span>`;
+    if (c >= 60) return `<span class="confianza-badge confianza-medium">${c}%</span>`;
+    return `<span class="confianza-badge confianza-low">${c}%</span>`;
+  },
+  tipoPersonalGrupo: (t) => {
+    const medicos = ["MEDICO","MEDICO_ULTRASONIDO"];
+    const asistencial = ["PROFESIONAL_ENFERMERIA","AUXILIAR_ENFERMERIA","LABORATORIO_CLINICO","TECNICO_VACUNACION","ASISTENCIAL"];
+    if (medicos.includes(t)) return {label:"MÉDICO",cls:"badge-info"};
+    if (asistencial.includes(t)) return {label:"ASISTENCIAL",cls:"badge-success"};
+    return {label:"ADMINISTRATIVO",cls:"badge-neutral"};
+  },
+  modalidadBadge: (m) => {
+    const map = { HORAS:"badge-info", ACTIVIDADES:"badge-violet", MONTO_FIJO:"badge-success" };
+    return `<span class="badge ${map[m]||"badge-neutral"}">${m}</span>`;
+  },
+  basePeriodoBadge: (b) => {
+    const map = { CALENDARIO:"badge-neutral", CORTE:"badge-warning", HORAS:"badge-info" };
+    return `<span class="badge ${map[b]||"badge-neutral"}">${b}</span>`;
+  }
+}), () => ({}));
+
+// ============================================
+// ESTADO DE LA APP
+// ============================================
+let currentView = "login";
+let currentRadicacionId = null;
+let currentContratistaId = null;
+let currentContratoId = null;
+let currentActaId = null;
+
+// ============================================
+// TOAST
+// ============================================
+function showToast(type, title, desc) {
+  safeExec(() => {
+    const container = document.getElementById("toastContainer");
+    if (!container) return;
+    const toast = document.createElement("div");
+    toast.className = `toast ${type}`;
+    const icons = {
+      success: `<svg class="toast-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>`,
+      error: `<svg class="toast-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>`,
+      info: `<svg class="toast-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>`
+    };
+    toast.innerHTML = `${icons[type]}<div class="toast-content"><div class="toast-title">${title}</div><div class="toast-desc">${desc}</div></div><button class="toast-close" aria-label="Cerrar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>`;
+    toast.querySelector(".toast-close").onclick = () => toast.remove();
+    container.appendChild(toast);
+    setTimeout(() => toast.remove(), 5000);
+  });
+}
+
+// ============================================
+// MODAL
+// ============================================
+function openModal(title, body, footer = "") {
+  safeExec(() => {
+    document.getElementById("modalTitle").textContent = title;
+    document.getElementById("modalSubtitle").textContent = "";
+    document.getElementById("modalBody").innerHTML = body;
+    document.getElementById("ModalFooter").innerHTML = footer;
+    document.getElementById("modalOverlay").classList.add("open");
+    document.body.style.overflow = "hidden";
+  });
+}
+function closeModal() {
+  safeExec(() => {
+    document.getElementById("modalOverlay").classList.remove("open");
+    document.body.style.overflow = "";
+  });
+}
+document.getElementById("modalClose")?.addEventListener("click", closeModal);
+document.getElementById("modalOverlay")?.addEventListener("click", (e) => { if (e.target === e.currentTarget) closeModal(); });
+
+// ============================================
+// RENDER: LOGIN
+// ============================================
+function renderLogin() {
+  currentView = "login";
+  document.body.classList.add("login-mode");
+  safeExec(() => {
+    document.getElementById("sidebar").classList.remove("open");
+    document.getElementById("sidebarOverlay").classList.remove("open");
+    const toggle = document.getElementById("mobileToggle");
+    if (toggle) toggle.setAttribute("aria-expanded", "false");
+    const content = document.getElementById("content");
+    if (content) content.innerHTML = getLoginHTML();
+    bindLoginForm();
+  });
+}
+
+function getLoginHTML() {
+  return `
+    <div class="login-page">
+      <div class="login-card">
+        <div class="login-header">
+          <div class="login-logo" aria-hidden="true">T</div>
+          <h1 class="login-title">TalentoOPS IA</h1>
+          <p class="login-subtitle">Acceso demo — Hospital de Tauramena</p>
+        </div>
+        <form class="login-form" id="loginForm">
+          <div class="form-group">
+            <label class="form-label" for="loginNombre">Nombre</label>
+            <input type="text" class="form-input" id="loginNombre" placeholder="Tu nombre" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="loginEmail">Correo electrónico</label>
+            <input type="email" class="form-input" id="loginEmail" placeholder="correo@tauramena.gov.co" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="loginRol">Rol</label>
+            <select class="form-input form-select" id="loginRol" required>
+              <option value="">Selecciona un rol</option>
+              <option value="ADMIN">Administrador</option>
+              <option value="GERENCIA">Gerencia</option>
+              <option value="JURIDICO">Jurídico</option>
+              <option value="SUPERVISOR">Supervisor</option>
+              <option value="TALENTO_HUMANO">Talento Humano</option>
+              <option value="SECRETARIA">Secretaría</option>
+              <option value="CONTRATISTA">Contratista</option>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-primary btn-lg login-btn" style="width:100%">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path><polyline points="10 17 15 12 10 7"></polyline><line x1="15" y1="12" x2="3" y2="12"></line></svg>
+            Ingresar
+          </button>
+        </form>
+        <div class="login-footer">
+          <p>Usuario demo: <code>admin@tauramena.gov.co</code> / <code>Tauramena.2026</code></p>
+          <p style="margin-top:8px">Cualquier nombre/email/rol crea una sesión de 8h en cookie httpOnly</p>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function bindLoginForm() {
+  const form = document.getElementById("loginForm");
+  if (form) form.onsubmit = (e) => {
+    e.preventDefault();
+    const nombre = document.getElementById("loginNombre")?.value?.trim();
+    const email = document.getElementById("loginEmail")?.value?.trim();
+    const rol = document.getElementById("loginRol")?.value;
+    if (!nombre || !email || !rol) return showToast("error", "Campos incompletos", "Completa todos los campos");
+    DEMO_DATA.user = { ...DEMO_DATA.user, nombre: nombre.split(" ")[0], apellidos: nombre.split(" ").slice(1).join(" "), email, rol, roles: [rol] };
+    showToast("success", "Sesión iniciada", `Bienvenido, ${nombre} (${rol})`);
+    renderApp();
+  };
+}
+
+// ============================================
+// RENDER: APP SHELL
+// ============================================
+function renderApp() {
+  currentView = "app";
+  document.body.classList.remove("login-mode");
+  safeExec(() => {
+    const user = DEMO_DATA.user;
+    const initials = fmt.iniciales(user.nombre, user.apellidos);
+    const navConfig = getNavConfig(user.rol);
+    
+    // Sidebar nav
+    const sidebarNav = document.getElementById("sidebarNav");
+    if (sidebarNav) sidebarNav.innerHTML = navConfig.map(section => `
+      <div class="nav-section">
+        <div class="nav-section-title">${section.title}</div>
+        ${section.items.map(item => `
+          <a href="#" class="nav-item ${item.active ? "active" : ""}" data-view="${item.view}" ${item.subItems ? 'aria-expanded="false"' : ""}>
+            <span class="nav-icon">${item.icon}</span>
+            <span>${item.label}</span>
+            ${item.badge ? `<span class="nav-badge">${item.badge}</span>` : ""}
+          </a>
+          ${item.subItems ? `<div class="nav-subitems" style="display:none">${item.subItems.map(s => `<a href="#" class="nav-subitem" data-view="${s.view}">${s.label}</a>`).join("")}</div>` : ""}
+        `).join("")}
+      </div>
+    `).join("");
+    
+    // User info
+    const userInfo = document.getElementById("userInfo");
+    if (userInfo) userInfo.innerHTML = `
+      <div class="user-avatar">${initials}</div>
+      <div>
+        <div class="user-name">${user.nombre} ${user.apellidos}</div>
+        <div class="user-role">${user.rol}</div>
+      </div>
+    `;
+    const avatarBtn = document.getElementById("avatarBtn");
+    if (avatarBtn) {
+      const avatarInitials = document.getElementById("avatarInitials");
+      if (avatarInitials) avatarInitials.textContent = initials;
+      avatarBtn.setAttribute("aria-expanded", "false");
+    }
+    
+    // Bind nav clicks
+    bindNavClicks();
+    
+    // Mobile toggle
+    const mobileToggle = document.getElementById("mobileToggle");
+    const sidebar = document.getElementById("sidebar");
+    const sidebarOverlay = document.getElementById("sidebarOverlay");
+    if (mobileToggle && sidebar && sidebarOverlay) {
+      mobileToggle.onclick = () => {
+        const open = sidebar.classList.toggle("open");
+        sidebarOverlay.classList.toggle("open", open);
+        mobileToggle.setAttribute("aria-expanded", open);
+      };
+      sidebarOverlay.onclick = () => {
+        sidebar.classList.remove("open");
+        sidebarOverlay.classList.remove("open");
+        mobileToggle.setAttribute("aria-expanded", "false");
+      };
+    }
+    
+    // Dropdown user
+    const dropdownMenu = document.getElementById("dropdownMenu");
+    if (avatarBtn && dropdownMenu) {
+      avatarBtn.onclick = (e) => {
+        e.stopPropagation();
+        const expanded = dropdownMenu.classList.toggle("open");
+        avatarBtn.setAttribute("aria-expanded", expanded);
+      };
+      document.addEventListener("click", () => {
+        dropdownMenu.classList.remove("open");
+        avatarBtn.setAttribute("aria-expanded", "false");
+      }, { once: false });
+      dropdownMenu.onclick = (e) => e.stopPropagation();
+      dropdownMenu.querySelectorAll("[data-action]").forEach(el => {
+        el.onclick = () => {
+          dropdownMenu.classList.remove("open");
+          const action = el.dataset.action;
+          if (action === "logout") renderLogin();
+          else if (action === "config") navigate("configuracion");
+          else if (action === "profile") showToast("info", "Mi perfil", "En desarrollo");
+        };
+      });
+    }
+    
+    // Default view
+    const firstView = navConfig[0]?.items[0]?.view || "dashboard";
+    navigate(firstView);
+  });
+}
+
+function bindNavClicks() {
+  document.querySelectorAll(".nav-item[data-view]").forEach(el => {
+    el.onclick = (e) => {
+      e.preventDefault();
+      const view = el.dataset.view;
+      const sub = el.nextElementSibling;
+      if (sub && sub.classList.contains("nav-subitems")) {
+        const expanded = el.getAttribute("aria-expanded") === "true";
+        el.setAttribute("aria-expanded", !expanded);
+        sub.style.display = expanded ? "none" : "block";
+      } else {
+        navigate(view);
+      }
+      document.querySelectorAll(".nav-item").forEach(i => i.classList.remove("active"));
+      el.classList.add("active");
+      const sidebar = document.getElementById("sidebar");
+      const sidebarOverlay = document.getElementById("sidebarOverlay");
+      const mobileToggle = document.getElementById("mobileToggle");
+      if (window.innerWidth < 1024 && sidebar && sidebarOverlay && mobileToggle) {
+        sidebar.classList.remove("open");
+        sidebarOverlay.classList.remove("open");
+        mobileToggle.setAttribute("aria-expanded", "false");
+      }
+    };
+  });
+  document.querySelectorAll(".nav-subitem[data-view]").forEach(el => {
+    el.onclick = (e) => {
+      e.preventDefault();
+      navigate(el.dataset.view);
+      document.querySelectorAll(".nav-subitem").forEach(i => i.classList.remove("active"));
+      el.classList.add("active");
+    };
+  });
+}
+
+// ============================================
+// NAVEGACIÓN POR ROL
+// ============================================
+function getNavConfig(rol) {
+  const all = [
+    { title: "OPERACIÓN", items: [
+      { view: "dashboard", label: "Panel de control", icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect></svg>` },
+      { view: "radicaciones", label: "Radicaciones", icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4"></path><polyline points="17 21 12 16 7 21"></polyline><path d="M22 11V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14"></path></svg>`, badge: "3" }
+    ]},
+    { title: "CONTRATISTAS", items: [
+      { view: "contratistas", label: "Expediente digital", icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>` },
+      { view: "contratos", label: "Contratos", icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>` }
+    ]},
+    { title: "EJECUCIÓN Y COBRO", items: [
+      { view: "informes", label: "Informes mensuales", icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>` },
+      { view: "cobros", label: "Cuentas de cobro", icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>` },
+      { view: "actas", label: "Actas de supervisión", icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>`, badge: "2" }
+    ]},
+    { title: "CONTROL", items: [
+      { view: "checklists", label: "Checklists por perfil", icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11"></path></svg>` },
+      { view: "alertas", label: "Alertas", icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>`, badge: "8" }
+    ]},
+    { title: "ADMINISTRACIÓN", items: [
+      { view: "configuracion", label: "Configuración", icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>` }
+    ]}
+  ];
+  
+  if (rol === "CONTRATISTA") {
+    return all.filter(s => ["OPERACIÓN","CONTRATISTAS"].includes(s.title)).map(s => ({
+      ...s, items: s.items.filter(i => !["configuracion","alertas","checklists"].includes(i.view))
+    }));
+  }
+  if (rol === "SECRETARIA") {
+    return all.filter(s => ["OPERACIÓN","CONTRATISTAS"].includes(s.title)).map(s => ({
+      ...s, items: s.items.filter(i => !["configuracion","cobros","actas"].includes(i.view))
+    }));
+  }
+  if (rol === "GERENCIA") {
+    return all.filter(s => !["ADMINISTRACIÓN"].includes(s.title)).map(s => ({
+      ...s, items: s.items.filter(i => i.view !== "configuracion")
+    }));
+  }
+  return all;
+}
+
+// ============================================
+// NAVEGAR
+// ============================================
+function navigate(view) {
+  currentView = view;
+  safeExec(() => {
+    const titles = {
+      dashboard: "Panel de control",
+      radicaciones: "Radicaciones",
+      radicacionDetalle: "Expediente IA",
+      contratistas: "Expediente digital",
+      contratos: "Contratos",
+      informes: "Informes mensuales",
+      cobros: "Cuentas de cobro",
+      actas: "Actas de supervisión",
+      actaDetalle: "Acta de supervisión",
+      checklists: "Checklists por perfil",
+      alertas: "Alertas",
+      configuracion: "Configuración"
+    };
+    const headerTitle = document.getElementById("headerTitle");
+    if (headerTitle) headerTitle.textContent = titles[view] || "TalentoOPS";
+    window.scrollTo(0,0);
+    
+    switch(view) {
+      case "dashboard": renderDashboard(); break;
+      case "radicaciones": renderRadicaciones(); break;
+      case "radicacionDetalle": renderRadicacionDetalle(); break;
+      case "contratistas": renderContratistas(); break;
+      case "contratos": renderContratos(); break;
+      case "informes": renderInformes(); break;
+      case "cobros": renderCobros(); break;
+      case "actas": renderActas(); break;
+      case "actaDetalle": renderActaDetalle(); break;
+      case "checklists": renderChecklists(); break;
+      case "alertas": renderAlertas(); break;
+      case "configuracion": renderConfiguracion(); break;
+      default: renderDashboard();
+    }
+    
+    document.querySelectorAll(".nav-item").forEach(el => {
+      el.classList.toggle("active", el.dataset.view === view);
+    });
+  });
+}
+
+// ============================================
+// RENDER: DASHBOARD
+// ============================================
+function renderDashboard() {
+  safeExec(() => {
+    const content = document.getElementById("content");
+    if (!content) return;
+    const alertasNoLeidas = DEMO_DATA.alertas?.filter(a => !a.leida).slice(0, 4) || [];
+    const contratosActivos = DEMO_DATA.contratos?.filter(c => c.estado === "EN_EJECUCION") || [];
+    const ejecPromedio = contratosActivos.length > 0 
+      ? Math.round(contratosActivos.reduce((s,c) => s + c.ejecucion, 0) / contratosActivos.length) 
+      : 0;
+    
+    content.innerHTML = `
+      <div class="page-header">
+        <div class="page-header-left">
+          <div class="page-eyebrow">Operación</div>
+          <h1 class="page-title">Panel de control</h1>
+          <p class="page-subtitle">Consolidado de contratos OPS, alertas documentales y estados del ciclo precontractual, contractual y poscontractual.</p>
+        </div>
+        <div class="page-actions">
+          <a href="#" class="btn btn-secondary" data-view="radicaciones"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4"></path><polyline points="17 21 12 16 7 21"></polyline><path d="M22 11V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14"></path></svg> Radicaciones</a>
+          <a href="#" class="btn btn-primary" data-view="actas"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg> Actas del período</a>
+        </div>
+      </div>
+      
+      <div class="kpi-grid">
+        ${(DEMO_DATA.kpis||[]).map(k => `
+          <div class="kpi-card">
+            <div class="kpi-label">${k.label}</div>
+            <div class="kpi-value">${k.valor}</div>
+            ${k.delta ? `<div class="kpi-delta ${k.deltaTipo}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle">${k.deltaTipo === "positivo" ? '<polyline points="23 6 13.5 15.5 8.5 10.5"></polyline>' : k.deltaTipo === "negativo" ? '<polyline points="17 18 10.5 11.5 5.5 17"></polyline>' : '<polyline points="17 18 10.5 11.5 5.5 17"></polyline>'}</svg>${k.delta}</div>` : ""}
+            <div class="kpi-detail">${k.detalle}</div>
+          </div>
+        `).join("")}
+      </div>
+      
+      <div class="grid-2" style="gap:24px">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Atención prioritaria</div>
+              <div class="card-title-text">Alertas abiertas</div>
+              <div class="card-desc">Vencimientos, faltantes y inconsistencias detectadas.</div>
+            </div>
+            <a href="#" class="btn btn-secondary btn-sm" data-view="alertas">Ver todas <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 8l6 6-6 6"></path></svg></a>
+          </div>
+          <div class="card-content" style="padding:16px 24px 24px;display:flex;flex-direction:column;gap:12px">
+            ${alertasNoLeidas.map(a => `
+              <div class="alert-item">
+                <div class="alert-icon ${a.severidad === "ALTA" ? "high" : a.severidad === "MEDIA" ? "medium" : "low"}">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${a.severidad === "ALTA" ? '<circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line>' : a.severidad === "MEDIA" ? '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line>' : '<circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line>'}</svg>
+                </div>
+                <div class="alert-content">
+                  <div class="alert-title">${a.titulo}</div>
+                  <div class="alert-desc">${a.detalle}</div>
+                  <div class="alert-meta">
+                    <span class="badge ${a.severidad === "ALTA" ? "badge-danger" : a.severidad === "MEDIA" ? "badge-warning" : "badge-info"}">${a.severidad}</span>
+                    <span>${a.entidad}</span>
+                    <span class="alert-time">${fmt.fecha(a.fecha)}</span>
+                  </div>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+        
+        <div style="display:flex;flex-direction:column;gap:24px">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Precontractual</div>
+                <div class="card-title-text">Radicaciones recientes</div>
+              </div>
+            </div>
+            <div class="card-content" style="padding:16px 24px 24px;display:flex;flex-direction:column;gap:12px">
+              ${(DEMO_DATA.radicaciones||[]).slice(0, 4).map(r => `
+                <a href="#" class="nav-item" style="padding:14px;border:1px solid var(--border);background:var(--card);text-decoration:none" data-radicacion="${r.id}">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+                    <span style="font-weight:600;color:var(--ink);font-size:14px">${r.contratista}</span>
+                    <span style="font-family:monospace;font-size:11px;color:var(--muted)">${r.radicado}</span>
+                  </div>
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px">
+                    <span class="badge ${fmt.tipoPersonalGrupo(r.tipoPersonal).cls}" style="font-size:11px">${fmt.tipoPersonalGrupo(r.tipoPersonal).label}</span>
+                    <span style="font-size:12px;font-weight:600;color:var(--muted)">${r.documentosDetectados} docs · ${fmt.confianzaBadge(r.confianzaPromedio)} IA</span>
+                  </div>
+                </a>
+              `).join("")}
+            </div>
+          </div>
+          
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Tendencia</div>
+                <div class="card-title-text">Ejecución promedio</div>
+              </div>
+            </div>
+            <div class="card-content">
+              <div style="display:flex;align-items:end;justify-content:space-between;gap:16px;margin-bottom:16px">
+                <div>
+                  <div style="font-size:42px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums">${fmt.percent(ejecPromedio)}</div>
+                  <div class="micro">Contratos en ejecución</div>
+                </div>
+                <span class="kpi-delta pos"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5"></polyline></svg> +9 %</span>
+              </div>
+              <div class="progress progress-success" style="height:8px"><div class="progress-bar" style="width:${ejecPromedio}%"></div></div>
+              <p style="margin-top:12px;font-size:12px;color:var(--muted)">Promedio simple de los contratos activos al corte de hoy.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <div class="card" style="margin-top:24px">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Contractual</div>
+            <div class="card-title-text">Contratos en curso</div>
+            <div class="card-desc">Modalidad, estado de ejecución y vencimiento.</div>
+          </div>
+          <a href="#" class="btn btn-secondary btn-sm" data-view="contratos">Ver todos <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 8l6 6-6 6"></path></svg></a>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Contrato</th>
+                <th>Contratista</th>
+                <th>Modalidad</th>
+                <th>Base periodo</th>
+                <th>Estado</th>
+                <th style="text-align:right">Ejecución</th>
+                <th style="text-align:right">Vence</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${contratosActivos.map(c => `
+                <tr data-contrato="${c.id}" style="cursor:pointer">
+                  <td>
+                    <div style="font-weight:600;color:var(--ink)">${c.numero}</div>
+                    <div style="font-size:11px;color:var(--muted)">${c.dependencia}</div>
+                  </td>
+                  <td>${c.contratista}</td>
+                  <td>${fmt.modalidadBadge(c.modalidad)}</td>
+                  <td>${fmt.basePeriodoBadge(c.basePeriodo)}</td>
+                  <td>${fmt.estadoContratoBadge(c.estado)}</td>
+                  <td style="text-align:right;min-width:140px">
+                    <div class="progress progress-${c.ejecucion >= 80 ? "success" : c.ejecucion >= 50 ? "" : "warning"}" style="width:100px"><div class="progress-bar" style="width:${c.ejecucion}%"></div></div>
+                    <div style="text-align:right;margin-top:4px;font-weight:700;color:var(--ink)">${fmt.percent(c.ejecucion)}</div>
+                  </td>
+                  <td style="text-align:right;white-space:nowrap">
+                    <span class="semaforo ${fmt.semaforoClase(c.fin)}">${fmt.fechaCorta(c.fin)}</span>
+                  </td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+    
+    bindContentClicks(content);
+  });
+}
+
+// ============================================
+// RENDER: RADICACIONES
+// ============================================
+function renderRadicaciones() {
+  safeExec(() => {
+    const content = document.getElementById("content");
+    if (!content) return;
+    content.innerHTML = `
+      <div class="page-header">
+        <div class="page-header-left">
+          <div class="page-eyebrow">Precontractual</div>
+          <h1 class="page-title">Radicaciones</h1>
+          <p class="page-subtitle">Bandeja de carpetas radicadas con validación de checklist por IA.</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn btn-primary" id="btnNuevaRadicacion"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg> Radicar carpeta</button>
+        </div>
+      </div>
+      
+      <div class="card">
+        <div class="card-content">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Radicado</th>
+                  <th>Contratista</th>
+                  <th>Perfil</th>
+                  <th>Fecha</th>
+                  <th>Estado</th>
+                  <th>Docs detectados</th>
+                  <th>Confianza IA</th>
+                  <th>Faltantes</th>
+                  <th>Vencidos</th>
+                  <th style="width:60px"></th>
+                </tr>
+              </thead>
+              <tbody>
+                ${(DEMO_DATA.radicaciones||[]).map(r => `
+                  <tr data-radicacion="${r.id}" style="cursor:pointer">
+                    <td style="font-family:monospace;font-weight:600">${r.radicado}</td>
+                    <td>${r.contratista}</td>
+                    <td><span class="badge ${fmt.tipoPersonalGrupo(r.tipoPersonal).cls}">${fmt.tipoPersonalGrupo(r.tipoPersonal).label}</span></td>
+                    <td>${fmt.fecha(r.fecha)}</td>
+                    <td>${fmt.estadoRadicacionBadge(r.estado)}</td>
+                    <td style="font-weight:600">${r.documentosDetectados}</td>
+                    <td>${fmt.confianzaBadge(r.confianzaPromedio)}</td>
+                    <td><span class="badge ${r.faltantes > 0 ? "badge-warning" : "badge-success"}">${r.faltantes}</span></td>
+                    <td><span class="badge ${r.vencidos > 0 ? "badge-danger" : "badge-success"}">${r.vencidos}</span></td>
+                    <td><button class="btn btn-ghost btn-sm btn-icon" aria-label="Ver expediente" data-action="ver"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></button></td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+    
+    bindContentClicks(content);
+    const btnNueva = document.getElementById("btnNuevaRadicacion");
+    if (btnNueva) btnNueva.onclick = () => showToast("info", "Nueva radicación", "Funcionalidad en desarrollo — requiere subida de archivos");
+  });
+}
+
+// ============================================
+// RENDER: RADICACION DETALLE
+// ============================================
+function renderRadicacionDetalle() {
+  safeExec(() => {
+    const r = DEMO_DATA.radicaciones?.find(x => x.id === currentRadicacionId);
+    if (!r) return navigate("radicaciones");
+    
+    const content = document.getElementById("content");
+    if (!content) return;
+    const puedeAprobar = r.faltantes === 0 && r.vencidos === 0 && !r.documentos.some(d => d.estado === "ILEGIBLE" && d.requerido);
+    
+    content.innerHTML = `
+      <div class="page-header">
+        <div class="page-header-left">
+          <div class="page-eyebrow">Precontractual</div>
+          <h1 class="page-title">Expediente IA</h1>
+          <p class="page-subtitle">${r.contratista} · ${r.radicado} · ${fmt.tipoPersonalGrupo(r.tipoPersonal).label}</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn btn-secondary" data-view="radicaciones"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg> Volver</button>
+          <button class="btn btn-primary" id="btnAprobar" ${!puedeAprobar ? "disabled" : ""}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg> Aprobar expediente</button>
+          <button class="btn btn-ghost" id="btnDevolver"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4"></path><polyline points="17 21 12 16 7 21"></polyline><path d="M22 11V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14"></path></svg> Devolver con observaciones</button>
+        </div>
+      </div>
+      
+      <div class="grid-4" style="margin-bottom:24px">
+        <div class="kpi-card"><div class="kpi-label">Docs detectados</div><div class="kpi-value">${r.documentosDetectados}</div><div class="kpi-detail">de ${r.documentos.length} ítems del checklist</div></div>
+        <div class="kpi-card"><div class="kpi-label">Confianza promedio</div><div class="kpi-value">${fmt.confianzaBadge(r.confianzaPromedio)}</div><div class="kpi-detail">Umbral configurado: 85%</div></div>
+        <div class="kpi-card"><div class="kpi-label">Faltantes obligatorios</div><div class="kpi-value" style="color:${r.faltantes>0?"var(--danger)":"var(--success)"}">${r.faltantes}</div><div class="kpi-detail">${r.faltantes>0?"Bloquea aprobación":""}</div></div>
+        <div class="kpi-card"><div class="kpi-label">Documentos vencidos</div><div class="kpi-value" style="color:${r.vencidos>0?"var(--danger)":"var(--success)"}">${r.vencidos}</div><div class="kpi-detail">${r.vencidos>0?"Requiere actualización":""}</div></div>
+      </div>
+      
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Checklist validado por IA</div>
+            <div class="card-title-text">Estado semáforo, confianza por ítem y evidencia</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <span class="badge badge-success">Validado</span>
+            <span class="badge badge-warning">Por vencer</span>
+            <span class="badge badge-danger">Vencido</span>
+            <span class="badge badge-danger">Ilegible</span>
+            <span class="badge badge-neutral">Pendiente</span>
+            <span class="badge badge-warning">Dudoso</span>
+          </div>
+        </div>
+        <div class="card-content" style="padding:0">
+          <div class="table-wrap" style="border-radius:0;border-left:none;border-right:none">
+            <table class="checklist-table">
+              <thead>
+                <tr>
+                  <th style="width:60px">Orden</th>
+                  <th>Documento / Ítem</th>
+                  <th style="width:90px">Requerido</th>
+                  <th style="width:100px">Vence</th>
+                  <th style="width:140px">Estado</th>
+                  <th style="width:100px">Confianza IA</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${r.documentos.map(d => `
+                  <tr>
+                    <td class="checklist-num">${d.orden}</td>
+                    <td class="checklist-name">${d.nombre}</td>
+                    <td>${d.requerido ? '<span class="checklist-req">★ Obligatorio</span>' : '<span style="color:var(--muted);font-size:11px">Opcional</span>'}</td>
+                    <td>${d.vencimiento ? `<span class="semaforo ${fmt.semaforoClase(d.vencimiento)}">${fmt.fechaCorta(d.vencimiento)}</span>` : '<span style="color:var(--muted);font-size:11px">—</span>'}</td>
+                    <td>${fmt.estadoDocumentoBadge(d.estado)}</td>
+                    <td>${fmt.confianzaBadge(d.confianza)}</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      
+      <div class="card" style="margin-top:24px">
+        <div class="card-header"><div class="card-title-text">Observaciones del evaluador</div></div>
+        <div class="card-content">
+          <textarea class="form-input" rows="4" placeholder="Escribe observaciones para la devolución... (requerido al devolver)" id="obsDevolver"></textarea>
+        </div>
+      </div>
+    `;
+    
+    bindContentClicks(content);
+    const btnAprobar = document.getElementById("btnAprobar");
+    const btnDevolver = document.getElementById("btnDevolver");
+    if (btnAprobar) btnAprobar.onclick = () => { showToast("success", "Expediente aprobado", `Radicado ${r.radicado} aprobado. Se crea contrato automáticamente.`); setTimeout(() => navigate("radicaciones"), 1500); };
+    if (btnDevolver) btnDevolver.onclick = () => { const obs = document.getElementById("obsDevolver")?.value?.trim(); if (!obs) return showToast("error", "Observaciones requeridas", "Escribe el motivo de la devolución"); showToast("success", "Expediente devuelto", `Radicado ${r.radicado} devuelto con observaciones.`); setTimeout(() => navigate("radicaciones"), 1500); };
+  });
+}
+
+// ============================================
+// RENDER: CONTRATISTAS
+// ============================================
+function renderContratistas() {
+  safeExec(() => {
+    const content = document.getElementById("content");
+    if (!content) return;
+    content.innerHTML = `
+      <div class="page-header">
+        <div class="page-header-left">
+          <div class="page-eyebrow">Contratistas</div>
+          <h1 class="page-title">Expediente digital</h1>
+          <p class="page-subtitle">Contratistas con % de completitud de la carpeta precontractual y estado de documentos.</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn btn-primary" id="btnNuevoContratista"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg> Nuevo contratista</button>
+        </div>
+      </div>
+      
+      <div class="card">
+        <div class="card-content">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Contratista</th>
+                  <th>Documento</th>
+                  <th>Perfil</th>
+                  <th>Profesión</th>
+                  <th>Completitud</th>
+                  <th>Faltantes</th>
+                  <th>Vencidos</th>
+                  <th>Estado</th>
+                  <th style="width:50px"></th>
+                </tr>
+              </thead>
+              <tbody>
+                ${(DEMO_DATA.contratistas||[]).map(c => {
+                  const g = fmt.tipoPersonalGrupo(c.tipoPersonal);
+                  return `
+                  <tr data-contratista="${c.id}" style="cursor:pointer">
+                    <td style="font-weight:600">${c.nombres} ${c.apellidos}</td>
+                    <td style="font-family:monospace">${c.documento}</td>
+                    <td><span class="badge ${g.cls}">${g.label}</span></td>
+                    <td>${c.profesion}${c.especialidad ? ` / ${c.especialidad}` : ""}</td>
+                    <td>
+                      <div class="progress" style="width:100px"><div class="progress-bar" style="width:${c.completitud}%"></div></div>
+                      <div style="font-size:11px;color:var(--muted);margin-top:2px;text-align:right">${fmt.percent(c.completitud)}</div>
+                    </td>
+                    <td><span class="badge ${c.documentosFaltantes>0?"badge-warning":"badge-success"}">${c.documentosFaltantes}</span></td>
+                    <td><span class="badge ${c.documentosVencidos>0?"badge-danger":"badge-success"}">${c.documentosVencidos}</span></td>
+                    <td>${fmt.estadoContratoBadge(c.estado).replace("Borrador","En verificación").replace("En ejecución","Aprobado")}</td>
+                    <td><button class="btn btn-ghost btn-sm btn-icon" aria-label="Ver expediente" data-action="ver"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></button></td>
+                  </tr>
+                  `;
+                }).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+    
+    bindContentClicks(content);
+    const btnNuevo = document.getElementById("btnNuevoContratista");
+    if (btnNuevo) btnNuevo.onclick = () => showToast("info", "Nuevo contratista", "Formulario en desarrollo");
+  });
+}
+
+// ============================================
+// RENDER: CONTRATOS
+// ============================================
+function renderContratos() {
+  safeExec(() => {
+    const content = document.getElementById("content");
+    if (!content) return;
+    content.innerHTML = `
+      <div class="page-header">
+        <div class="page-header-left">
+          <div class="page-eyebrow">Contractual</div>
+          <h1 class="page-title">Contratos</h1>
+          <p class="page-subtitle">Contratos por modalidad, base de periodo, ejecución y vigencia.</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn btn-primary" id="btnNuevoContrato"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg> Nuevo contrato</button>
+        </div>
+      </div>
+      
+      <div class="card">
+        <div class="card-content">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Contrato</th>
+                  <th>Contratista</th>
+                  <th>Modalidad</th>
+                  <th>Base periodo</th>
+                  <th>Dependencia</th>
+                  <th>Supervisor</th>
+                  <th>Valor mensual</th>
+                  <th>Valor total</th>
+                  <th>Estado</th>
+                  <th style="text-align:right">Ejecución</th>
+                  <th style="text-align:right">Vence</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${(DEMO_DATA.contratos||[]).map(c => `
+                  <tr data-contrato="${c.id}" style="cursor:pointer">
+                    <td><div style="font-weight:600;color:var(--ink)">${c.numero}</div></td>
+                    <td>${c.contratista}</td>
+                    <td>${fmt.modalidadBadge(c.modalidad)}</td>
+                    <td>${fmt.basePeriodoBadge(c.basePeriodo)}</td>
+                    <td>${c.dependencia}</td>
+                    <td>${c.supervisor}</td>
+                    <td style="font-variant-numeric:tabular-nums;font-weight:600">${fmt.moneda(c.valorMensual)}</td>
+                    <td style="font-variant-numeric:tabular-nums;font-weight:600">${fmt.moneda(c.valorTotal)}</td>
+                    <td>${fmt.estadoContratoBadge(c.estado)}</td>
+                    <td style="text-align:right;min-width:140px">
+                      <div class="progress progress-${c.ejecucion >= 80 ? "success" : c.ejecucion >= 50 ? "" : "warning"}" style="width:100px"><div class="progress-bar" style="width:${c.ejecucion}%"></div></div>
+                      <div style="text-align:right;margin-top:4px;font-weight:700;color:var(--ink)">${fmt.percent(c.ejecucion)}</div>
+                    </td>
+                    <td style="text-align:right;white-space:nowrap"><span class="semaforo ${fmt.semaforoClase(c.fin)}">${fmt.fechaCorta(c.fin)}</span></td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+    
+    bindContentClicks(content);
+    const btnNuevo = document.getElementById("btnNuevoContrato");
+    if (btnNuevo) btnNuevo.onclick = () => showToast("info", "Nuevo contrato", "Formulario en desarrollo — requiere contratista aprobado");
+  });
+}
+
+// ============================================
+// RENDER: INFORMES
+// ============================================
+function renderInformes() {
+  safeExec(() => {
+    const content = document.getElementById("content");
+    if (!content) return;
+    content.innerHTML = `
+      <div class="page-header">
+        <div class="page-header-left">
+          <div class="page-eyebrow">Ejecución y cobro</div>
+          <h1 class="page-title">Informes mensuales</h1>
+          <p class="page-subtitle">Informes presentados por los contratistas con soportes y % de ejecución.</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn btn-primary" id="btnNuevoInforme"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg> Nuevo informe</button>
+        </div>
+      </div>
+      
+      <div class="card">
+        <div class="card-content">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Número</th>
+                  <th>Contrato</th>
+                  <th>Contratista</th>
+                  <th>Período</th>
+                  <th>Estado</th>
+                  <th>Soportes</th>
+                  <th style="text-align:right">% Ejecución</th>
+                  <th style="text-align:right">Valor</th>
+                  <th>Fecha</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${(DEMO_DATA.informes||[]).map(i => `
+                  <tr>
+                    <td style="font-family:monospace;font-weight:600">${i.numero}</td>
+                    <td>${i.contrato}</td>
+                    <td>${i.contratista}</td>
+                    <td>${i.periodo}</td>
+                    <td>${fmt.estadoInformeBadge(i.estado)}</td>
+                    <td style="text-align:center">${i.soportes}</td>
+                    <td style="text-align:right;font-weight:700">${fmt.percent(i.ejecucion)}</td>
+                    <td style="text-align:right;font-variant-numeric:tabular-nums;font-weight:600">${fmt.moneda(i.valor)}</td>
+                    <td>${fmt.fecha(i.fecha)}</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+    const btnNuevo = document.getElementById("btnNuevoInforme");
+    if (btnNuevo) btnNuevo.onclick = () => showToast("info", "Nuevo informe", "Formulario en desarrollo");
+  });
+}
+
+// ============================================
+// RENDER: COBROS
+// ============================================
+function renderCobros() {
+  safeExec(() => {
+    const content = document.getElementById("content");
+    if (!content) return;
+    content.innerHTML = `
+      <div class="page-header">
+        <div class="page-header-left">
+          <div class="page-eyebrow">Ejecución y cobro</div>
+          <h1 class="page-title">Cuentas de cobro</h1>
+          <p class="page-subtitle">Cuentas parciales y finales con semáforo de coherencia valor/actividades/ejecución.</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn btn-primary" id="btnNuevaCobro"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg> Generar cuenta</button>
+        </div>
+      </div>
+      
+      <div class="card">
+        <div class="card-content">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Número</th>
+                  <th>Tipo</th>
+                  <th>Contrato</th>
+                  <th>Contratista</th>
+                  <th>Período</th>
+                  <th>Estado</th>
+                  <th style="text-align:right">Valor</th>
+                  <th style="text-align:right">% Ejec.</th>
+                  <th>Fecha</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${(DEMO_DATA.cobros||[]).map(c => `
+                  <tr>
+                    <td style="font-family:monospace;font-weight:600">${c.numero}</td>
+                    <td><span class="badge ${c.tipo==="FINAL"?"badge-warning":"badge-info"}">${c.tipo}</span></td>
+                    <td>${c.contrato}</td>
+                    <td>${c.contratista}</td>
+                    <td>${c.periodo}</td>
+                    <td>${fmt.estadoCobroBadge(c.estado)}</td>
+                    <td style="text-align:right;font-variant-numeric:tabular-nums;font-weight:600">${fmt.moneda(c.valor)}</td>
+                    <td style="text-align:right;font-weight:700">${fmt.percent(c.ejecucion)}</td>
+                    <td>${fmt.fecha(c.fecha)}</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+    const btnNuevo = document.getElementById("btnNuevaCobro");
+    if (btnNuevo) btnNuevo.onclick = () => showToast("info", "Generar cuenta de cobro", "Requiere informe validado — en desarrollo");
+  });
+}
+
+// ============================================
+// RENDER: ACTAS
+// ============================================
+function renderActas() {
+  safeExec(() => {
+    const content = document.getElementById("content");
+    if (!content) return;
+    content.innerHTML = `
+      <div class="page-header">
+        <div class="page-header-left">
+          <div class="page-eyebrow">Poscontractual</div>
+          <h1 class="page-title">Actas de supervisión</h1>
+          <p class="page-subtitle">Actas generadas, borradores IA pendientes de revisión y actas firmadas.</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn btn-primary" id="btnGenerarActa"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4a2 2 0 1 1 4 0v1a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4z"></path><path d="M5 10a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-4"></path><line x1="7" y1="14" x2="17" y2="14"></line><line x1="7" y1="18" x2="17" y2="18"></line><line x1="7" y1="22" x2="12" y2="22"></line></svg> Generar acta con IA</button>
+        </div>
+      </div>
+      
+      <div class="card">
+        <div class="card-content">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Acta</th>
+                  <th>Contrato</th>
+                  <th>Contratista</th>
+                  <th>Tipo</th>
+                  <th>Estado</th>
+                  <th style="text-align:right">% Ejec.</th>
+                  <th style="text-align:right">Valor</th>
+                  <th>Fecha</th>
+                  <th style="width:60px"></th>
+                </tr>
+              </thead>
+              <tbody>
+                ${(DEMO_DATA.actas||[]).map(a => `
+                  <tr data-acta="${a.id}" style="cursor:pointer">
+                    <td style="font-family:monospace;font-weight:600">${a.numero}</td>
+                    <td>${a.contrato}</td>
+                    <td>${a.contratista}</td>
+                    <td><span class="badge ${a.tipo==="FINAL"?"badge-warning":"badge-info"}">${a.tipo}</span></td>
+                    <td>${fmt.estadoActaBadge(a.estado)}</td>
+                    <td style="text-align:right;font-weight:700">${fmt.percent(a.ejecucion)}</td>
+                    <td style="text-align:right;font-variant-numeric:tabular-nums;font-weight:600">${fmt.moneda(a.valor)}</td>
+                    <td>${fmt.fecha(a.fecha)}</td>
+                    <td><button class="btn btn-ghost btn-sm btn-icon" aria-label="${a.borradorIA?'Revisar borrador IA':'Ver acta'}" data-action="ver"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${a.borradorIA?'<path d="M11 4a2 2 0 1 1 4 0v1a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4z"></path><path d="M5 10a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-4"></path><line x1="7" y1="14" x2="17" y2="14"></line><line x1="7" y1="18" x2="17" y2="18"></line>':'<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle>'}</svg></button></td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+    
+    bindContentClicks(content);
+    const btnGenerar = document.getElementById("btnGenerarActa");
+    if (btnGenerar) btnGenerar.onclick = () => { showToast("info", "Generar acta con IA", "Simulando generación... (en app real: barra de progreso con etapas)"); setTimeout(() => { showToast("success", "Borrador generado", "ACTA-2026-004 creada en estado GENERADA_IA. Requiere revisión del supervisor."); }, 2000); };
+  });
+}
+
+// ============================================
+// RENDER: ACTA DETALLE
+// ============================================
+function renderActaDetalle() {
+  safeExec(() => {
+    const a = DEMO_DATA.actas?.find(x => x.id === currentActaId);
+    if (!a) return navigate("actas");
+    
+    const content = document.getElementById("content");
+    if (!content) return;
+    const isBorradorIA = a.estado === "GENERADA_IA";
+    
+    content.innerHTML = `
+      <div class="page-header">
+        <div class="page-header-left">
+          <div class="page-eyebrow">Poscontractual</div>
+          <h1 class="page-title">${a.numero}</h1>
+          <p class="page-subtitle">${a.contrato} · ${a.contratista} · ${fmt.percent(a.ejecucion)} ejecución · ${fmt.moneda(a.valor)}</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn btn-secondary" data-view="actas"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg> Volver</button>
+          ${isBorradorIA ? `<button class="btn btn-primary" id="btnEnviarRevision"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2L11 13"></path><path d="M22 2l-7 20-4-9-9-4 20-7z"></path></svg> Enviar a revisión</button>` : ""}
+          ${a.estado === "FIRMADA" ? `<button class="btn btn-secondary" id="btnDescargarPDF"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg> Descargar PDF</button>` : ""}
+        </div>
+      </div>
+      
+      <div class="grid-2" style="margin-bottom:24px">
+        <div class="card">
+          <div class="card-header"><div class="card-title-text">Datos del acta</div></div>
+          <div class="card-content">
+            <div class="stat-row"><span class="stat-label">Contrato</span><span class="stat-value">${a.contrato}</span></div>
+            <div class="stat-row"><span class="stat-label">Contratista</span><span class="stat-value">${a.contratista}</span></div>
+            <div class="stat-row"><span class="stat-label">Tipo</span><span class="stat-value">${a.tipo}</span></div>
+            <div class="stat-row"><span class="stat-label">Estado</span><span class="stat-value">${fmt.estadoActaBadge(a.estado)}</span></div>
+            <div class="stat-row"><span class="stat-label">% Ejecución</span><span class="stat-value">${fmt.percent(a.ejecucion)}</span></div>
+            <div class="stat-row"><span class="stat-label">Valor a pagar</span><span class="stat-value">${fmt.moneda(a.valor)}</span></div>
+            <div class="stat-row"><span class="stat-label">Valor en letras</span><span class="stat-value" style="font-size:12px;font-weight:500;max-width:300px">OCHO MILLONES DE PESOS M/CTE</span></div>
+            <div class="stat-row"><span class="stat-label">Fecha</span><span class="stat-value">${fmt.fecha(a.fecha)}</span></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="stat-label">Firmas</div></div>
+          <div class="card-content">
+            <div class="avatar-stack" style="margin-bottom:12px">
+              <div class="avatar" style="background:var(--success-soft);color:var(--success)">MG</div>
+              <div class="avatar" style="background:var(--info-soft);color:var(--info)">JM</div>
+              <div class="avatar" style="background:var(--warning-soft);color:var(--warning)">YM</div>
+              <div class="avatar" style="background:var(--primary-soft);color:var(--primary)">MH</div>
+            </div>
+            <div style="font-size:13px;color:var(--muted-strong);line-height:1.8">
+              <div><strong>Gerente:</strong> Milayev Gonzalez Rodriguez ${a.estado==="FIRMADA"?'✓ Firmado 05/09/2026':'⏳ Pendiente'}</div>
+              <div><strong>Contratista:</strong> ${a.contratista} ${a.estado==="FIRMADA"?'✓ Firmado 05/09/2026':'⏳ Pendiente'}</div>
+              <div><strong>Supervisor:</strong> Yaneth Esperanza Moreno Mora ${a.estado==="FIRMADA"?'✓ Firmado 05/09/2026':'⏳ Pendiente'}</div>
+              <div><strong>Jurídico:</strong> Mario Herrera ${a.estado==="FIRMADA"?'✓ Firmado 05/09/2026':'⏳ Pendiente'}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title-text">Contenido del acta ${isBorradorIA ? '(borrador generado por IA — editable)' : ''}</div>
+          ${isBorradorIA ? `<div class="badge badge-warning" style="font-size:11px">Revisar y corregir antes de firmar</div>` : ""}
+        </div>
+        <div class="card-content" style="padding:0">
+          <div class="acta-editor">
+            <div class="acta-toolbar">
+              <button title="Negrita" data-fmt="bold"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 4h8a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6z"></path><path d="M6 12h9a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6z"></path></svg></button>
+              <button title="Cursiva" data-fmt="italic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="4" x2="10" y2="4"></line><line x1="14" y1="20" x2="5" y2="20"></line><line x1="15" y1="4" x2="9" y2="20"></line></svg></button>
+              <button title="Lista" data-fmt="ul"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="9" y1="6" x2="21" y2="6"></line><line x1="9" y1="12" x2="21" y2="12"></line><line x1="9" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg></button>
+              <div style="flex:1"></div>
+              <span style="font-size:11px;color:var(--muted);padding:0 8px">Edición trazable — cada cambio queda auditado</span>
+            </div>
+            <div class="acta-content" contenteditable="${isBorradorIA}" id="actaEditor" spellcheck="true">${getActaContenido(a)}</div>
+          </div>
+        </div>
+      </div>
+      
+      <div class="card" style="margin-top:24px">
+        <div class="card-header"><div class="card-title-text">Base legal (se incluye automáticamente)</div></div>
+        <div class="card-content">
+          <p style="font-size:12px;color:var(--muted-strong);line-height:1.6;white-space:pre-wrap">Contrato de prestación de servicios profesional y de apoyo a la gestión del numeral 3 del artículo 32 de la Ley 80 de 1993: no genera vinculación laboral ni prestaciones sociales. La seguridad social se acredita conforme al artículo 244 de la Ley 1955 de 2019. Se expide en cumplimiento del artículo 37 del Acuerdo 004 del 18 de julio de 2022, Manual de Contratación de la E.S.E. Hospital Local de Tauramena.</p>
+        </div>
+      </div>
+      
+      <div class="card" style="margin-top:24px">
+        <div class="card-header"><div class="card-title-text">Observaciones del supervisor</div></div>
+        <div class="card-content">
+          <textarea class="form-input" rows="3" placeholder="Observaciones para la validación..." id="obsActa">${a.estado === "GENERADA_IA" ? "El anexo 1 del informe no cuadra con las horas declaradas. Confirmar antes de firmar." : "Sin observaciones. Se deja constancia de que el contratista se encuentra a paz y salvo con la E.S.E."}</textarea>
+        </div>
+      </div>
+    `;
+    
+    bindContentClicks(content);
+    if (isBorradorIA) {
+      const btnEnviar = document.getElementById("btnEnviarRevision");
+      if (btnEnviar) btnEnviar.onclick = () => { showToast("success", "Acta enviada a revisión", "Estado cambiado a EN_REVISION. Notificando a supervisor y jurídico."); a.estado = "EN_REVISION"; setTimeout(() => navigate("actas"), 1500); };
+    }
+    const btnDescargar = document.getElementById("btnDescargarPDF");
+    if (btnDescargar) btnDescargar.onclick = () => showToast("info", "Descargar PDF", "Generando PDF con pdf-lib... (en desarrollo)");
+    
+    document.querySelectorAll(".acta-toolbar [data-fmt]").forEach(btn => {
+      btn.onclick = () => {
+        const fmt = btn.dataset.fmt;
+        document.execCommand(fmt === "bold" ? "bold" : fmt === "italic" ? "italic" : "insertUnorderedList", false, null);
+        const editor = document.getElementById("actaEditor");
+        if (editor) editor.focus();
+      };
+    });
+  });
+}
+
+function getActaContenido(a) {
+  if (a.numero === "ACTA-2026-001") {
+    return `<p><strong>ACTA DE SUPERVISIÓN No. ACTA-2026-001</strong></p>
+<p>En <strong>Tauramena, Casanare</strong>, a los <strong>5 días del mes de septiembre de 2026</strong>, se reúnen las partes para dejar constancia de la ejecución contractual.</p>
+<p><strong>CONTRATO:</strong> OPS-2026-001 — Prestación de servicios médicos en consulta externa de medicina interna.</p>
+<p><strong>CONTRATISTA:</strong> Andrés Felipe Mendoza Calderón, identificado con cédula 80.123.456.</p>
+<p><strong>SUPERVISORA:</strong> Yaneth Esperanza Moreno Mora, Subgerente.</p>
+<p><strong>PERÍODO:</strong> Agosto de 2026 (base CALENDARIO).</p>
+<p><strong>EJECUCIÓN:</strong> Se certifica el <strong>60%</strong> de las actividades programadas, correspondiente a un valor de <strong>$ 8.000.000</strong> (OCHO MILLONES DE PESOS M/CTE).</p>
+<p><strong>OBSERVACIONES:</strong> Sin observaciones. Se deja constancia de que el contratista se encuentra a paz y salvo con la E.S.E.</p>
+<p><strong>BASE LEGAL:</strong> Contrato de prestación de servicios profesional y de apoyo a la gestión del numeral 3 del artículo 32 de la Ley 80 de 1993...</p>`;
+  }
+  if (a.numero === "ACTA-2026-002") {
+    return `<p><strong>ACTA DE SUPERVISIÓN No. ACTA-2026-002 (BORRADOR IA)</strong></p>
+<p>En <strong>Tauramena, Casanare</strong>, a los <strong>10 días del mes de octubre de 2026</strong>.</p>
+<p><strong>CONTRATO:</strong> OPS-2026-001 — Prestación de servicios médicos en consulta externa de medicina interna.</p>
+<p><strong>CONTRATISTA:</strong> Andrés Felipe Mendoza Calderón.</p>
+<p><strong>PERÍODO:</strong> Septiembre 2026.</p>
+<p><strong>EJECUCIÓN:</strong> <strong>75%</strong> — Valor: <strong>$ 8.000.000</strong> (OCHO MILLONES DE PESOS M/CTE).</p>
+<p><strong>OBSERVACIONES DEL SUPERVISOR:</strong> El anexo 1 del informe no cuadra con las horas declaradas. Confirmar antes de firmar.</p>
+<p><em>Este borrador fue generado automáticamente por IA a partir del informe INF-2026-001 y la cuenta de cobro CC-2026-001. Requiere revisión y validación humana antes de firmar.</em></p>`;
+  }
+  return `<p><strong>ACTA DE SUPERVISIÓN No. ${a.numero}</strong></p>
+<p>Borrador generado por IA. Contenido pendiente de revisión.</p>`;
+}
+
+// ============================================
+// RENDER: CHECKLISTS
+// ============================================
+function renderChecklists() {
+  safeExec(() => {
+    const content = document.getElementById("content");
+    if (!content) return;
+    content.innerHTML = `
+      <div class="page-header">
+        <div class="page-header-left">
+          <div class="page-eyebrow">Control</div>
+          <h1 class="page-title">Checklists por perfil</h1>
+          <p class="page-subtitle">Listas de chequeo diferenciadas según el formato oficial JU-JU-FOR-01-2.1 v13. 8 perfiles, 3 secciones.</p>
+        </div>
+      </div>
+      
+      <div class="grid-3" style="gap:16px">
+        ${(DEMO_DATA.checklists||[]).map(c => {
+          const g = fmt.tipoPersonalGrupo(c.tipo);
+          return `
+          <div class="card" style="display:flex;flex-direction:column">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Perfil</div>
+                <div class="card-title-text">${c.nombre}</div>
+              </div>
+              <span class="badge ${g.cls}">${g.label}</span>
+            </div>
+            <div class="card-content" style="display:flex;flex-direction:column;flex:1;gap:8px">
+              <div style="display:flex;justify-content:space-between;color:var(--muted);font-size:12px">
+                <span>${c.items} ítems totales</span>
+                <span class="badge ${c.modalidad==="TODAS"?"badge-info":"badge-neutral"}">${c.modalidad}</span>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <span class="badge badge-success">Requisitos mínimos</span>
+                <span class="badge badge-info">Docs. contractuales</span>
+                <span class="badge badge-warning">Por adición</span>
+              </div>
+              <button class="btn btn-secondary btn-sm" style="margin-top:auto;width:fit-content" data-checklist="${c.tipo}">Ver ítems</button>
+            </div>
+          </div>
+          `;
+        }).join("")}
+      </div>
+    `;
+    
+    bindContentClicks(content);
+    content.querySelectorAll("[data-checklist]").forEach(btn => {
+      btn.onclick = () => showToast("info", `Checklist ${btn.dataset.checklist}`, "Detalle de ítems en desarrollo — ver lib/data/checklist-oficial.ts");
+    });
+  });
+}
+
+// ============================================
+// RENDER: ALERTAS
+// ============================================
+function renderAlertas() {
+  safeExec(() => {
+    const content = document.getElementById("content");
+    if (!content) return;
+    content.innerHTML = `
+      <div class="page-header">
+        <div class="page-header-left">
+          <div class="page-eyebrow">Control</div>
+          <h1 class="page-title">Alertas</h1>
+          <p class="page-subtitle">Alertas por nivel con filtro. Generadas automáticamente por vencimientos e inconsistencias.</p>
+        </div>
+        <div class="page-actions">
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-secondary btn-sm" data-filtro="all" id="filtroAll">Todas (8)</button>
+            <button class="btn btn-ghost btn-sm" data-filtro="ALTA" id="filtroAlta">Alta (3)</button>
+            <button class="btn btn-ghost btn-sm" data-filtro="MEDIA" id="filtroMedia">Media (2)</button>
+            <button class="btn btn-ghost btn-sm" data-filtro="INFO" id="filtroInfo">Info (3)</button>
+          </div>
+        </div>
+      </div>
+      
+      <div class="card" id="alertasList">
+        <div class="card-content" style="padding:0;display:flex;flex-direction:column">
+          ${(DEMO_DATA.alertas||[]).map(a => `
+            <div class="alert-item" style="border-radius:0;border-left:none;border-right:none;border-top:none;${a.id!==1?"border-top:1px solid var(--border)":""}" data-severidad="${a.severidad}">
+              <div class="alert-icon ${a.severidad === "ALTA" ? "high" : a.severidad === "MEDIA" ? "medium" : "low"}">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${a.severidad === "ALTA" ? '<circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line>' : a.severidad === "MEDIA" ? '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line>' : '<circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line>'}</svg>
+              </div>
+              <div class="alert-content">
+                <div class="alert-title">${a.titulo}</div>
+                <div class="alert-desc">${a.detalle}</div>
+                <div class="alert-meta">
+                  <span class="badge ${a.severidad === "ALTA" ? "badge-danger" : a.severidad === "MEDIA" ? "badge-warning" : "badge-info"}">${a.severidad}</span>
+                  <span>${a.entidad}</span>
+                  <span class="alert-time">${fmt.fecha(a.fecha)}</span>
+                  ${!a.leida ? '<span class="badge badge-info" style="font-size:10px">No leída</span>' : ""}
+                </div>
+              </div>
+              <button class="btn btn-ghost btn-sm btn-icon" aria-label="Marcar como leída" data-action="leer" data-id="${a.id}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg></button>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+    `;
+    
+    const items = content.querySelectorAll(".alert-item");
+    content.querySelectorAll("[data-filtro]").forEach(btn => {
+      btn.onclick = () => {
+        content.querySelectorAll("[data-filtro]").forEach(b => { b.classList.remove("btn-secondary"); b.classList.add("btn-ghost"); });
+        btn.classList.add("btn-secondary");
+        btn.classList.remove("btn-ghost");
+        const f = btn.dataset.filtro;
+        items.forEach(item => { item.style.display = (f === "all" || item.dataset.severidad === f) ? "flex" : "none"; });
+      };
+    });
+    
+    content.querySelectorAll("[data-action='leer']").forEach(btn => {
+      btn.onclick = () => {
+        const id = parseInt(btn.dataset.id);
+        const a = DEMO_DATA.alertas?.find(x => x.id === id);
+        if (a) { a.leida = true; showToast("success", "Alerta marcada como leída", a.titulo); renderAlertas(); }
+      };
+    });
+  });
+}
+
+// ============================================
+// RENDER: CONFIGURACIÓN
+// ============================================
+function renderConfiguracion() {
+  safeExec(() => {
+    const content = document.getElementById("content");
+    if (!content) return;
+    content.innerHTML = `
+      <div class="page-header">
+        <div class="page-header-left">
+          <div class="page-eyebrow">Administración</div>
+          <h1 class="page-title">Configuración</h1>
+          <p class="page-subtitle">Marca, router de IA, usuarios y RBAC.</p>
+        </div>
+      </div>
+      
+      <div class="tabs" role="tablist">
+        <button class="tab active" role="tab" data-tab="marca" aria-selected="true">Marca</button>
+        <button class="tab" role="tab" data-tab="ia" aria-selected="false">Router IA</button>
+        <button class="tab" role="tab" data-tab="usuarios" aria-selected="false">Usuarios y RBAC</button>
+        <button class="tab" role="tab" data-tab="sistema" aria-selected="false">Sistema</button>
+      </div>
+      
+      <div id="tabContent"></div>
+    `;
+    
+    content.querySelectorAll(".tab").forEach(btn => {
+      btn.onclick = () => {
+        content.querySelectorAll(".tab").forEach(b => { b.classList.remove("active"); b.setAttribute("aria-selected", "false"); });
+        btn.classList.add("active");
+        btn.setAttribute("aria-selected", "true");
+        renderConfigTab(btn.dataset.tab);
+      };
+    });
+    
+    renderConfigTab("marca");
+  });
+}
+
+function renderConfigTab(tab) {
+  const container = document.getElementById("tabContent");
+  if (!container) return;
+  
+  safeExec(() => {
+    switch(tab) {
+      case "marca":
+        container.innerHTML = `
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header"><div class="card-title-text">Identidad de la entidad</div></div>
+              <div class="card-content" style="display:flex;flex-direction:column;gap:16px">
+                <div class="form-group"><label class="form-label">Nombre de la entidad</label><input type="text" class="form-input" value="E.S.E. Hospital Local de Tauramena" id="cfgNombre"></div>
+                <div class="form-group"><label class="form-label">NIT</label><input type="text" class="form-input" value="844.001.287-3" id="cfgNit"></div>
+                <div class="form-group"><label class="form-label">Dirección</label><input type="text" class="form-input" value="Calle 10 #5-20, Tauramena, Casanare" id="cfgDir"></div>
+                <div class="form-group"><label class="form-label">Teléfono</label><input type="text" class="form-input" value="+57 (8) 123 4567" id="cfgTel"></div>
+                <div class="form-group"><label class="form-label">Email</label><input type="email" class="form-input" value="talentohumano@tauramena.gov.co" id="cfgEmail"></div>
+                <div class="form-group">
+                  <label class="form-label">Color primario (--brand-primary)</label>
+                  <div style="display:flex;align-items:center;gap:12px">
+                    <input type="color" class="form-input" style="width:60px;height:44px;border-radius:8px;border:1px solid var(--border);cursor:pointer" value="#2563EB" id="cfgColor">
+                    <input type="text" class="form-input" style="flex:1" value="#2563EB" id="cfgColorHex" readonly>
+                  </div>
+                  <div class="form-hint">Este color se aplica en runtime a botones primarios, enlaces, navegación activa y foco.</div>
+                </div>
+                <button class="btn btn-primary" id="btnGuardarMarca">Guardar cambios</button>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-header"><div class="card-title-text">Logo</div></div>
+              <div class="card-content">
+                <div style="display:flex;align-items:center;gap:16px">
+                  <div style="width:80px;height:80px;border-radius:12px;background:var(--subtle);border:2px dashed var(--border);display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:24px">T</div>
+                  <div>
+                    <input type="file" accept="image/*" id="cfgLogo" style="display:none">
+                    <button class="btn btn-secondary" onclick="document.getElementById('cfgLogo').click()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg> Subir logo</button>
+                    <p class="form-hint">Formatos: SVG, PNG, JPG. Máx. 200 KB. Se usa en login, header y reportes.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+        const cfgColor = document.getElementById("cfgColor");
+        const cfgColorHex = document.getElementById("cfgColorHex");
+        if (cfgColor && cfgColorHex) cfgColor.oninput = (e) => { cfgColorHex.value = e.target.value; document.documentElement.style.setProperty("--brand-primary", e.target.value); };
+        const btnGuardar = document.getElementById("btnGuardarMarca");
+        if (btnGuardar) btnGuardar.onclick = () => showToast("success", "Marca actualizada", "Los cambios se aplican en toda la aplicación");
+        break;
+        
+      case "ia":
+        container.innerHTML = `
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header"><div class="card-title-text">Proveedor y modelo</div></div>
+              <div class="card-content" style="display:flex;flex-direction:column;gap:16px">
+                <div class="form-group"><label class="form-label">Proveedor</label>
+                  <select class="form-input form-select" id="iaProvider">
+                    <option value="local" selected>Local (Ollama)</option>
+                    <option value="nube">Nube (Gemini gratuito)</option>
+                    <option value="hibrido">Híbrido (local + nube con fallback)</option>
+                  </select>
+                  <div class="form-hint">Local: sin costo, datos no salen del servidor. Nube: mejor calidad, requiere seudonimización.</div>
+                </div>
+                <div class="form-group"><label class="form-label">Modelo (Ollama)</label><input type="text" class="form-input" value="llama3.1:8b" id="iaModelo" placeholder="ej. llama3.1:8b, gemma2:9b"></div>
+                <div class="form-group"><label class="form-label">URL Ollama</label><input type="text" class="form-input" value="http://localhost:11434" id="iaUrl"></div>
+                <div class="form-group"><label class="form-label">API Key (Gemini)</label><input type="password" class="form-input" placeholder="••••••••" id="iaKey"></div>
+                <button class="btn btn-secondary" id="btnTestIA">Probar conexión</button>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-header"><div class="card-title-text">Parámetros de generación</div></div>
+              <div class="card-content" style="display:flex;flex-direction:column;gap:16px">
+                <div class="form-group"><label class="form-label">Umbral de confianza <span id="iaUmbralVal">85%</span></label>
+                  <input type="range" class="form-input" min="50" max="99" value="85" id="iaUmbral" style="accent-color:var(--primary)">
+                  <div class="form-hint">Si la confianza de la IA es menor a este umbral, el ítem va a revisión manual obligatoria.</div>
+                </div>
+                <div class="form-group"><label class="form-label">Temperatura <span id="iaTempVal">0.2</span></label>
+                  <input type="range" class="form-input" min="0" max="1" step="0.1" value="0.2" id="iaTemp" style="accent-color:var(--primary)">
+                  <div class="form-hint">Valores bajos = más determinístico (ideal para extracción de datos).</div>
+                </div>
+                <div class="form-group"><label class="form-label">Max tokens</label><input type="number" class="form-input" value="4096" id="iaTokens"></div>
+                <div class="form-group">
+                  <label class="form-label"><input type="checkbox" id="iaSeudonimizar" checked> Seudonimizar datos antes de enviar a la nube</label>
+                  <div class="form-hint">Nombres, documentos, emails y teléfonos se reemplazan por tokens antes de llamar al proveedor externo.</div>
+                </div>
+                <button class="btn btn-primary" id="btnGuardarIA">Guardar configuración IA</button>
+              </div>
+            </div>
+          </div>
+        `;
+        const iaUmbral = document.getElementById("iaUmbral");
+        const iaUmbralVal = document.getElementById("iaUmbralVal");
+        if (iaUmbral && iaUmbralVal) iaUmbral.oninput = (e) => { iaUmbralVal.textContent = e.target.value + "%"; };
+        const iaTemp = document.getElementById("iaTemp");
+        const iaTempVal = document.getElementById("iaTempVal");
+        if (iaTemp && iaTempVal) iaTemp.oninput = (e) => { iaTempVal.textContent = e.target.value; };
+        const btnTestIA = document.getElementById("btnTestIA");
+        if (btnTestIA) btnTestIA.onclick = () => { showToast("info", "Probando conexión...", "Simulando ping a Ollama"); setTimeout(() => showToast("success", "Conexión OK", "Ollama responde en 234ms. Modelo llama3.1:8b cargado."), 1500); };
+        const btnGuardarIA = document.getElementById("btnGuardarIA");
+        if (btnGuardarIA) btnGuardarIA.onclick = () => showToast("success", "Configuración IA guardada", "Parámetros aplicados al router");
+        break;
+        
+      case "usuarios":
+        container.innerHTML = `
+          <div class="card">
+            <div class="card-header">
+              <div><div class="card-title">Usuarios</div><div class="card-title-text">7 roles · Asignación manual en demo</div></div>
+              <button class="btn btn-primary btn-sm" id="btnNuevoUsuario"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg> Nuevo usuario</button>
+            </div>
+            <div class="card-content">
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Usuario</th><th>Email</th><th>Documento</th><th>Rol</th><th>Estado</th><th style="width:50px"></th></tr></thead>
+                  <tbody>
+                    ${(DEMO_DATA.usuarios||[]).map(u => `
+                      <tr>
+                        <td>${u.nombres} ${u.apellidos}</td>
+                        <td>${u.email}</td>
+                        <td style="font-family:monospace">${u.documento}</td>
+                        <td><span class="badge ${u.rol==="ADMIN"?"badge-danger":u.rol==="GERENCIA"?"badge-warning":u.rol==="CONTRATISTA"?"badge-neutral":"badge-info"}">${u.rol}</span></td>
+                        <td><span class="badge ${u.activo?"badge-success":"badge-neutral"}">${u.activo?"Activo":"Inactivo"}</span></td>
+                        <td><button class="btn btn-ghost btn-sm btn-icon" aria-label="Editar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg></button></td>
+                      </tr>
+                    `).join("")}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        `;
+        const btnNuevoUsuario = document.getElementById("btnNuevoUsuario");
+        if (btnNuevoUsuario) btnNuevoUsuario.onclick = () => showToast("info", "Nuevo usuario", "Formulario en desarrollo");
+        break;
+        
+      case "sistema":
+        container.innerHTML = `
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header"><div class="card-title-text">Estado del sistema</div></div>
+              <div class="card-content">
+                <div class="stat-row"><span class="stat-label">Versión</span><span class="stat-value">v0.2.0</span></div>
+                <div class="stat-row"><span class="stat-label">Entorno</span><span class="stat-value">Demo (memoria)</span></div>
+                <div class="stat-row"><span class="stat-label">Base de datos</span><span class="stat-value" style="color:var(--warning)">No conectada (seed en memoria)</span></div>
+                <div class="stat-row"><span class="stat-label">Autenticación</span><span class="stat-value" style="color:var(--warning)">Demo (cookie 8h, sin Argon2)</span></div>
+                <div class="stat-row"><span class="stat-label">IA</span><span class="stat-value" style="color:var(--warning)">Simulada (sin proveedor real)</span></div>
+                <div class="stat-row"><span class="stat-label">Archivos</span><span class="stat-value" style="color:var(--warning)">No implementado</span></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-header"><div class="card-title-text">Acciones de desarrollo</div></div>
+              <div class="card-content" style="display:flex;flex-direction:column;gap:12px">
+                <button class="btn btn-secondary" id="btnRecargarSeed"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg> Recargar datos demo (seed)</button>
+                <button class="btn btn-secondary" id="btnLimpiarSesion"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg> Limpiar sesión (volver a login)</button>
+                <button class="btn btn-ghost" id="btnVerLogs"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg> Ver consola del navegador (F12)</button>
+              </div>
+            </div>
+          </div>
+        `;
+        const btnRecargar = document.getElementById("btnRecargarSeed");
+        if (btnRecargar) btnRecargar.onclick = () => { showToast("info", "Recargando seed...", "Restaurando datos demo originales"); setTimeout(() => { showToast("success", "Seed recargado", "Datos demo restaurados"); }, 1000); };
+        const btnLimpiar = document.getElementById("btnLimpiarSesion");
+        if (btnLimpiar) btnLimpiar.onclick = () => renderLogin();
+        break;
+    }
+  });
+}
+
+// ============================================
+// HELPERS DE BINDING COMÚN
+// ============================================
+function bindContentClicks(content) {
+  if (!content) return;
+  // data-view links
+  content.querySelectorAll("[data-view]").forEach(el => {
+    el.onclick = (e) => { e.preventDefault(); navigate(el.dataset.view); };
+  });
+  // data-radicacion
+  content.querySelectorAll("[data-radicacion]").forEach(el => {
+    el.onclick = (e) => { if (e.target.closest("button")) return; currentRadicacionId = el.dataset.radicacion; navigate("radicacionDetalle"); };
+  });
+  // data-contrato
+  content.querySelectorAll("[data-contrato]").forEach(el => {
+    el.onclick = (e) => { if (e.target.closest("a,button")) return; currentContratoId = el.dataset.contrato; showToast("info", "Detalle de contrato", "En desarrollo — ver /dashboard/contratos"); };
+  });
+  // data-acta
+  content.querySelectorAll("[data-acta]").forEach(el => {
+    el.onclick = (e) => { if (e.target.closest("button")) return; currentActaId = el.dataset.acta; navigate("actaDetalle"); };
+  });
+  // data-action="ver"
+  content.querySelectorAll("[data-action='ver']").forEach(btn => {
+    btn.onclick = (e) => { e.stopPropagation(); const tr = btn.closest("tr"); if (tr) { if (tr.dataset.radicacion) { currentRadicacionId = tr.dataset.radicacion; navigate("radicacionDetalle"); } else if (tr.dataset.acta) { currentActaId = tr.dataset.acta; navigate("actaDetalle"); } } };
+  });
+  // data-contratista
+  content.querySelectorAll("[data-contratista]").forEach(el => {
+    el.onclick = (e) => { if (e.target.closest("button")) return; currentContratistaId = el.dataset.contratista; showToast("info", "Detalle contratista", "En desarrollo — ver documentos, contratos y aportes"); };
+  });
+}
+
+// ============================================
+// INICIALIZAR
+// ============================================
+document.addEventListener("DOMContentLoaded", () => {
+  console.log('[TalentoOPS Mockup] Iniciando...');
+  renderLogin();
+  console.log('[TalentoOPS Mockup] Login renderizado');
+});
+
+// Keyboard shortcuts
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    const modal = document.getElementById("modalOverlay");
+    if (modal?.classList.contains("open")) closeModal();
+    const dropdown = document.getElementById("dropdownMenu");
+    if (dropdown?.classList.contains("open")) dropdown.classList.remove("open");
+    const sidebar = document.getElementById("sidebar");
+    if (sidebar?.classList.contains("open")) {
+      sidebar.classList.remove("open");
+      const overlay = document.getElementById("sidebarOverlay");
+      if (overlay) overlay.classList.remove("open");
+      const toggle = document.getElementById("mobileToggle");
+      if (toggle) toggle.setAttribute("aria-expanded", "false");
+    }
+  }
+});
+
+// Global error handler
+window.addEventListener("error", (e) => {
+  console.error('[TalentoOPS Mockup] Uncaught error:', e.error);
+  document.getElementById('jsErrorBanner')?.classList.add('show');
+  document.getElementById('jsErrorBanner').textContent = 'Error: ' + e.message + ' — Ver consola (F12)';
+});
+window.addEventListener("unhandledrejection", (e) => {
+  console.error('[TalentoOPS Mockup] Unhandled rejection:', e.reason);
+  document.getElementById('jsErrorBanner')?.classList.add('show');
+  document.getElementById('jsErrorBanner').textContent = 'Error: ' + e.reason + ' — Ver consola (F12)';
+});
+</script>
+</body>
+</html>

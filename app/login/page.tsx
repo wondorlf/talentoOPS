@@ -5,27 +5,15 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label, FieldError, FormHint } from "@/components/ui/label";
+import { Label, FieldError } from "@/components/ui/label";
 import { Alert } from "@/components/shared/alert";
 import { Logo } from "@/components/layout/logo";
-import type { Rol } from "@/lib/data/tipos";
-
-const ROLES: { valor: Rol; label: string }[] = [
-  { valor: "SUPERVISOR", label: "Supervisor de contrato" },
-  { valor: "TALENTO_HUMANO", label: "Talento Humano" },
-  { valor: "SECRETARIA", label: "Secretaría" },
-  { valor: "JURIDICO", label: "Jurídico" },
-  { valor: "GERENCIA", label: "Gerencia" },
-  { valor: "ADMIN", label: "Administrador" },
-  { valor: "CONTRATISTA", label: "Contratista OPS" },
-];
 
 export default function PaginaLogin() {
   const router = useRouter();
-  const [nombre, setNombre] = useState("");
   const [email, setEmail] = useState("");
-  const [rol, setRol] = useState<Rol>("SUPERVISOR");
-  const [errores, setErrores] = useState<{ nombre?: string; email?: string }>({});
+  const [password, setPassword] = useState("");
+  const [errores, setErrores] = useState<{ email?: string; password?: string }>({});
   const [errorServidor, setErrorServidor] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
@@ -34,9 +22,9 @@ export default function PaginaLogin() {
     setErrores({});
     setErrorServidor(null);
 
-    const nuevos: { nombre?: string; email?: string } = {};
-    if (nombre.trim().length < 3) nuevos.nombre = "Ingresa tu nombre completo.";
+    const nuevos: { email?: string; password?: string } = {};
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) nuevos.email = "Correo inválido.";
+    if (password.length < 1) nuevos.password = "Ingresa tu contraseña.";
     if (Object.keys(nuevos).length > 0) {
       setErrores(nuevos);
       return;
@@ -47,7 +35,7 @@ export default function PaginaLogin() {
       const res = await fetch("/api/sesion", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nombre: nombre.trim(), email: email.trim(), rol }),
+        body: JSON.stringify({ email: email.trim(), password }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -119,22 +107,6 @@ export default function PaginaLogin() {
 
           <form onSubmit={onSubmit} className="mt-6 space-y-4" noValidate>
             <div className="space-y-1.5">
-              <Label htmlFor="nombre" required>
-                Nombre completo
-              </Label>
-              <Input
-                id="nombre"
-                value={nombre}
-                onChange={(e) => setNombre(e.target.value)}
-                placeholder="Ej. Felipe Gómez Ríos"
-                invalid={!!errores.nombre}
-                aria-describedby={errores.nombre ? "err-nombre" : undefined}
-                autoComplete="name"
-              />
-              <FieldError id="err-nombre">{errores.nombre}</FieldError>
-            </div>
-
-            <div className="space-y-1.5">
               <Label htmlFor="email" required>
                 Correo institucional
               </Label>
@@ -143,37 +115,30 @@ export default function PaginaLogin() {
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="nombre@hospital-tauramena.gov.co"
+                placeholder="nombre@tauramena.gov.co"
                 invalid={!!errores.email}
                 aria-describedby={errores.email ? "err-email" : undefined}
-                autoComplete="email"
+                autoComplete="username"
+                autoFocus
               />
               <FieldError id="err-email">{errores.email}</FieldError>
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="rol">Rol</Label>
-              <div className="relative">
-                <select
-                  id="rol"
-                  value={rol}
-                  onChange={(e) => setRol(e.target.value as Rol)}
-                  className="h-10 w-full appearance-none rounded-lg border border-slate-300 bg-white px-3.5 pr-9 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
-                >
-                  {ROLES.map((r) => (
-                    <option key={r.valor} value={r.valor}>
-                      {r.label}
-                    </option>
-                  ))}
-                </select>
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
-                >
-                  ▾
-                </span>
-              </div>
-              <FormHint>Cada rol ve sólo los módulos que le corresponden.</FormHint>
+              <Label htmlFor="password" required>
+                Contraseña
+              </Label>
+              <Input
+                id="password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••••••"
+                invalid={!!errores.password}
+                aria-describedby={errores.password ? "err-password" : undefined}
+                autoComplete="current-password"
+              />
+              <FieldError id="err-password">{errores.password}</FieldError>
             </div>
 
             <Button type="submit" className="w-full" loading={enviando}>
@@ -181,8 +146,21 @@ export default function PaginaLogin() {
             </Button>
           </form>
 
+          <div className="mt-6 rounded-lg border border-slate-200 bg-white p-3">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+              Acceso de demostración
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              <span className="font-mono text-slate-700">admin@tauramena.gov.co</span> ·{" "}
+              <span className="font-mono text-slate-700">Tauramena.2026</span>
+            </p>
+            <p className="mt-1 text-[11px] text-slate-400">
+              También: supervisor@tauramena.gov.co y talentohumano@tauramena.gov.co (misma clave).
+            </p>
+          </div>
+
           <p className="mt-6 text-center text-[11px] text-slate-400">
-            Entorno de demostración · sin validación de credenciales.
+            Sesión firmada · 8 horas · Argon2id
           </p>
         </div>
       </main>

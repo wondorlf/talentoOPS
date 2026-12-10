@@ -854,10 +854,86 @@ async function main() {
   }
 
   console.log("Aportes de seguridad social (40%)");
-  // Regla: el contratista debe sustentar el 40% de lo cobrado.
-  // CC-2026-004 (agosto) = $8.000.000 -> 40% = $3.200.000
+  // Regla: el contratista debe sustentar el 40% de lo cobrado, y cada acta
+  // la controla antes de firmarse. Ver lib/seguridad-social/cumplimiento.ts.
+  //
+  // Los cuatro casos están puestos a propósito, y cada uno cae donde se puede
+  // ver: el VERIFICADO del documento 80123456 hace cumplir el acta de
+  // septiembre del contrato OPS-2026-001; el PENDIENTE del 52987654 es el que
+  // hace fallar el acta por horas de octubre, advirtiendo que si se revisa
+  // cubre el faltante; el RECHAZADO y el otro VERIFICADO quedan en contratos
+  // sin acta para que se vean en su expediente.
+  //
+  // En todos los casos `valorTotal` es exactamente la suma del detalle: si no
+  // lo fuera, `validarPlanilla` lo marcaria, que es justamente el control.
   const defAportes = [
     {
+      // Cumple: 40% de los 8.000.000 del cobro es 3.200.000 y aqui se
+      // acreditan 3.224.560. IBC 8.500.000 x 37,936% total de tarifas.
+      documento: "80123456",
+      periodo: "2026-09",
+      periodoSalud: "2026-09",
+      periodoPensionArl: "2026-09",
+      planillaNumero: "2026-09-0001122",
+      plataforma: "APORTES_EN_LINEA" as const,
+      banco: "BANCOLOMBIA",
+      valorTotal: 3_224_560,
+      estado: "VERIFICADO" as const,
+      detalle: [
+        { tipo: "PENSION" as const, entidad: "PORVENIR", codigo: "230301", nit: "8002248088", dias: 30, ibc: 8_500_000, tarifa: 16, valor: 1_360_000 },
+        { tipo: "SALUD" as const, entidad: "NUEVA E.P.S.", codigo: "EPS037", nit: "9001562642", dias: 30, ibc: 8_500_000, tarifa: 12.5, valor: 1_062_500 },
+        { tipo: "RIESGOS" as const, entidad: "POSITIVA COMPAÑIA DE SEGUROS", codigo: "14-23", nit: "8600111536", dias: 30, ibc: 8_500_000, tarifa: 2.436, valor: 207_060 },
+        { tipo: "CCF" as const, entidad: "COMPENSAR", codigo: "237", nit: "8904800471", dias: 30, ibc: 8_500_000, tarifa: 4, valor: 340_000 },
+        { tipo: "PARAFISCALES" as const, entidad: "ICBF", codigo: "ICBF", nit: "8999990424", dias: 30, ibc: 8_500_000, tarifa: 3, valor: 255_000 },
+      ],
+    },
+    {
+      // No cumple todavia: el acta por horas de octubre exige 1.200.000 y
+      // esto son 1.213.952, pero SIN VERIFICAR. Es el caso que mas se repite
+      // en el hospital: el contratista pago, pero nadie reviso la planilla,
+      // y el acta no puede firmarse con un pago sin validar.
+      documento: "52987654",
+      periodo: "2026-10",
+      periodoSalud: "2026-10",
+      // pago pensión/ARL con atraso: corresponde al mes anterior
+      periodoPensionArl: "2026-09",
+      planillaNumero: "2026-10-0003344",
+      plataforma: "APORTES_EXPRESS" as const,
+      banco: "DAVIVIENDA",
+      valorTotal: 1_213_952,
+      estado: "PENDIENTE" as const,
+      detalle: [
+        { tipo: "PENSION" as const, entidad: "PROTECCION", codigo: "230302", nit: "8301159138", dias: 30, ibc: 3_200_000, tarifa: 16, valor: 512_000 },
+        { tipo: "SALUD" as const, entidad: "SANITAS", codigo: "EPS008", nit: "8300710537", dias: 30, ibc: 3_200_000, tarifa: 12.5, valor: 400_000 },
+        { tipo: "RIESGOS" as const, entidad: "ARL SURA", codigo: "14-11", nit: "8904800471", dias: 30, ibc: 3_200_000, tarifa: 2.436, valor: 77_952 },
+        { tipo: "CCF" as const, entidad: "COMFACASANARE", codigo: "244", nit: "8918560580", dias: 30, ibc: 3_200_000, tarifa: 4, valor: 128_000 },
+        { tipo: "PARAFISCALES" as const, entidad: "ICBF", codigo: "ICBF", nit: "8999990424", dias: 30, ibc: 3_200_000, tarifa: 3, valor: 96_000 },
+      ],
+    },
+    {
+      // Rechazada: el IBC declarado (6.000.000) no se sostiene contra el
+      // contrato, y ademas no alcanza el 40%. No cuenta para nada.
+      documento: "43765218",
+      periodo: "2026-09",
+      planillaNumero: "2026-09-0009012",
+      plataforma: "PSE" as const,
+      banco: "BOGOTA",
+      valorTotal: 2_276_160,
+      estado: "RECHAZADO" as const,
+      observaciones:
+        "IBC declarado de $6.000.000 sin soporte frente al cobro del mes. Rechazada hasta que " +
+        "el contratista allegue el certificado de afiliación con el IBC real.",
+      detalle: [
+        { tipo: "PENSION" as const, entidad: "COLPENSIONES", codigo: "230300", nit: "8301159138", dias: 30, ibc: 6_000_000, tarifa: 16, valor: 960_000 },
+        { tipo: "SALUD" as const, entidad: "NUEVA E.P.S.", codigo: "EPS037", nit: "9001562642", dias: 30, ibc: 6_000_000, tarifa: 12.5, valor: 750_000 },
+        { tipo: "RIESGOS" as const, entidad: "POSITIVA COMPAÑIA DE SEGUROS", codigo: "14-23", nit: "8600111536", dias: 30, ibc: 6_000_000, tarifa: 2.436, valor: 146_160 },
+        { tipo: "CCF" as const, entidad: "COMFACASANARE", codigo: "244", nit: "8918560580", dias: 30, ibc: 6_000_000, tarifa: 4, valor: 240_000 },
+        { tipo: "PARAFISCALES" as const, entidad: "ICBF", codigo: "ICBF", nit: "8999990424", dias: 30, ibc: 6_000_000, tarifa: 3, valor: 180_000 },
+      ],
+    },
+    {
+      // Verificada de un mes ya cerrado. Su contrato no tiene acta todavia,
+      // pero sirve para ver el estado VERIFICADO en el expediente.
       documento: "1003804743",
       periodo: "2026-08",
       periodoSalud: "2026-08",
@@ -865,7 +941,7 @@ async function main() {
       planillaNumero: "2026-08-0001234",
       plataforma: "APORTES_EN_LINEA" as const,
       banco: "BANCOLOMBIA",
-      valorTotal: 3_240_000,
+      valorTotal: 3_034_880,
       estado: "VERIFICADO" as const,
       detalle: [
         { tipo: "PENSION" as const, entidad: "PORVENIR", codigo: "230301", nit: "8002248088", dias: 30, ibc: 8_000_000, tarifa: 16, valor: 1_280_000 },
@@ -873,43 +949,6 @@ async function main() {
         { tipo: "RIESGOS" as const, entidad: "POSITIVA COMPAÑIA DE SEGUROS", codigo: "14-23", nit: "8600111536", dias: 30, ibc: 8_000_000, tarifa: 2.436, valor: 194_880 },
         { tipo: "CCF" as const, entidad: "COMPENSAR", codigo: "237", nit: "8904800471", dias: 30, ibc: 8_000_000, tarifa: 4, valor: 320_000 },
         { tipo: "PARAFISCALES" as const, entidad: "ICBF", codigo: "ICBF", nit: "8999990424", dias: 30, ibc: 8_000_000, tarifa: 3, valor: 240_000 },
-      ],
-    },
-    {
-      documento: "80123456",
-      periodo: "2026-09",
-      periodoSalud: "2026-09",
-      // el contratista pagó pensión/ARL con atraso: corresponde al mes anterior
-      periodoPensionArl: "2026-08",
-      planillaNumero: "2026-09-0005678",
-      plataforma: "APORTES_EXPRESS" as const,
-      banco: "DAVIVIENDA",
-      valorTotal: 3_180_000,
-      estado: "PENDIENTE" as const,
-      detalle: [
-        { tipo: "PENSION" as const, entidad: "PROTECCION", codigo: "230302", nit: "8301159138", dias: 30, ibc: 8_000_000, tarifa: 16, valor: 1_280_000 },
-        { tipo: "SALUD" as const, entidad: "SANITAS", codigo: "EPS008", nit: "8300710537", dias: 30, ibc: 8_000_000, tarifa: 12.5, valor: 1_000_000 },
-        { tipo: "RIESGOS" as const, entidad: "ARL SURA", codigo: "14-11", nit: "8904800471", dias: 30, ibc: 8_000_000, tarifa: 2.436, valor: 194_880 },
-        { tipo: "CCF" as const, entidad: "COMFACASANARE", codigo: "244", nit: "8918560580", dias: 30, ibc: 8_000_000, tarifa: 4, valor: 320_000 },
-        { tipo: "PARAFISCALES" as const, entidad: "ICBF", codigo: "ICBF", nit: "8999990424", dias: 30, ibc: 8_000_000, tarifa: 3, valor: 240_000 },
-      ],
-    },
-    {
-      documento: "43765218",
-      periodo: "2026-09",
-      planillaNumero: "2026-09-0009012",
-      plataforma: "PSE" as const,
-      banco: "BOGOTA",
-      valorTotal: 2_760_000,
-      estado: "RECHAZADO" as const,
-      observaciones:
-        "El valor declarado ($2.760.000) no alcanza el 40% del cobro del mes ($2.400.000 si fuera el unico). Verificar IBC declarado contra el cobro.",
-      detalle: [
-        { tipo: "PENSION" as const, entidad: "COLPENSIONES", codigo: "230300", nit: "8301159138", dias: 30, ibc: 6_000_000, tarifa: 16, valor: 960_000 },
-        { tipo: "SALUD" as const, entidad: "NUEVA E.P.S.", codigo: "EPS037", nit: "9001562642", dias: 30, ibc: 6_000_000, tarifa: 12.5, valor: 750_000 },
-        { tipo: "RIESGOS" as const, entidad: "POSITIVA COMPAÑIA DE SEGUROS", codigo: "14-23", nit: "8600111536", dias: 30, ibc: 6_000_000, tarifa: 2.436, valor: 146_160 },
-        { tipo: "CCF" as const, entidad: "COMFACASANARE", codigo: "244", nit: "8918560580", dias: 30, ibc: 6_000_000, tarifa: 4, valor: 240_000 },
-        { tipo: "PARAFISCALES" as const, entidad: "ICBF", codigo: "ICBF", nit: "8999990424", dias: 30, ibc: 6_000_000, tarifa: 3, valor: 180_000 },
       ],
     },
   ];

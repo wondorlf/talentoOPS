@@ -34,9 +34,15 @@
 import { prisma } from "./prisma";
 import { leerSesion } from "@/lib/sesion";
 import { cargarDatosActa, type DatosActa } from "../actas/datos";
+import {
+  porcentajeAcumulado,
+  porcentajeDelPeriodo,
+  valorMensualPactado,
+} from "./ejecucion";
 import type {
   Acta,
   Alerta,
+  ChecklistPersonal,
   Contratista,
   Contrato,
   ContratoDetalle,
@@ -44,10 +50,14 @@ import type {
   DocumentoCheck,
   EstadoDocumento,
   EstadoRadicacion,
+  ExpedienteContratista,
   Informe,
+  InformeDetalle,
   Kpi,
   Radicacion,
+  Rol,
   TipoPersonal,
+  UsuarioLista,
 } from "./tipos";
 
 /* ------------------------------------------------------------------ */
@@ -55,8 +65,16 @@ import type {
 /* ------------------------------------------------------------------ */
 
 const aId = (n: number) => String(n);
+/**
+ * Convierte a número lo que devuelve Prisma.
+ *
+ * Los `Decimal` de MariaDB no son `number` ni `string`: son objetos. La versión
+ * anterior los trataba como 0, así que todas las cifras y porcentajes se veían
+ * en cero. `Number()` sí los convierte (usan `valueOf`).
+ */
 const aNumero = (v: unknown): number => {
-  const n = typeof v === "string" ? Number(v) : typeof v === "number" ? v : 0;
+  if (v === null || v === undefined) return 0;
+  const n = typeof v === "number" ? v : Number(v);
   return Number.isFinite(n) ? n : 0;
 };
 const aISO = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : "");
@@ -133,14 +151,35 @@ function resumirDocumentos(
   };
 }
 
+/**
+ * Requisitos obligatorios por perfil de personal.
+ *
+ * Cada tipo tiene su propio checklist. Antes se construía un conjunto global
+ * con los 588 ítems de los nueve checklists, así que un médico quedaba medido
+ * contra los cursos de un conductor y jamás podía llegar al 100 %.
+ */
+async function requeridosPorTipoPersonal(): Promise<Map<number, Set<string>>> {
+  const checklists = await prisma.checklist.findMany({
+    where: { activo: true },
+    select: {
+      tipoPersonalId: true,
+      items: { where: { obligatorio: true }, select: { documentoEsperado: true } },
+    },
+  });
+
+  const mapa = new Map<number, Set<string>>();
+  for (const ch of checklists) {
+    const set = mapa.get(ch.tipoPersonalId) ?? new Set<string>();
+    ch.items.forEach((i) => set.add(i.documentoEsperado));
+    mapa.set(ch.tipoPersonalId, set);
+  }
+  return mapa;
+}
+
 export async function listarContratistas(): Promise<Contratista[]> {
   await exigirSesion();
 
-  const requeridosPorTipo = await prisma.checklistItem.groupBy({
-    by: ["documentoEsperado"],
-    where: { obligatorio: true, checklist: { activo: true } },
-  });
-  const requeridos = new Set(requeridosPorTipo.map((r) => r.documentoEsperado));
+  const requeridos = await requeridosPorTipoPersonal();
 
   const filas = await prisma.contratista.findMany({
     where: { activo: true },
@@ -163,18 +202,127 @@ export async function listarContratistas(): Promise<Contratista[]> {
     telefono: c.telefono ?? undefined,
     estado: c.estado,
     creadoEn: aISO(c.creadoEn),
-    ...resumirDocumentos(c.documentos, requeridos),
+    ...resumirDocumentos(c.documentos, requeridos.get(c.tipoPersonalId) ?? new Set()),
+  }));
+}
+
+export async function listarTiposPersonal(): Promise<
+  { codigo: string; nombre: string; grupo: string }[]
+> {
+  await exigirSesion();
+  return prisma.tipoPersonal.findMany({
+    orderBy: { nombre: "asc" },
+    select: { codigo: true, nombre: true, grupo: true },
+  });
+}
+
+/**
+ * Checklists activos con sus requisitos, leídos de la base.
+ *
+ * Es la misma fuente que usa la radicación: si Talento Humano agrega un
+ * requisito aquí, el próximo radicado nace con esa fila. La pantalla ya no
+ * muestra una copia estática del formato.
+ */
+export async function listarChecklists(): Promise<ChecklistPersonal[]> {
+  await exigirSesion();
+
+  const tipos = await prisma.tipoPersonal.findMany({
+    orderBy: { nombre: "asc" },
+    select: {
+      codigo: true,
+      nombre: true,
+      checklists: {
+        where: { activo: true },
+        orderBy: { version: "desc" },
+        take: 1,
+        select: {
+          id: true,
+          nombre: true,
+          version: true,
+          items: {
+            orderBy: { orden: "asc" },
+            select: {
+              id: true,
+              orden: true,
+              referencia: true,
+              seccion: true,
+              nombre: true,
+              documentoEsperado: true,
+              obligatorio: true,
+              requiereVencimiento: true,
+              vigenciaMeses: true,
+              aplicaA: true,
+              resultadoEsperado: true,
+            },
+          },
+        },
+      },
+    },
+  });
+
+  return tipos.map((t) => {
+    const checklist = t.checklists[0];
+    return {
+      checklistId: checklist ? aId(checklist.id) : "",
+      tipo: t.codigo as TipoPersonal,
+      tipoNombre: t.nombre,
+      nombre: checklist?.nombre ?? "Sin checklist activo",
+      version: checklist?.version ?? 0,
+      items: (checklist?.items ?? []).map((i) => ({
+        id: aId(i.id),
+        orden: i.orden,
+        referencia: i.referencia,
+        seccion: i.seccion,
+        nombre: i.nombre,
+        codigo: i.documentoEsperado,
+        obligatorio: i.obligatorio,
+        requiereVencimiento: i.requiereVencimiento,
+        vigenciaMeses: i.vigenciaMeses,
+        aplicaA: i.aplicaA,
+        resultadoEsperado: i.resultadoEsperado,
+      })),
+    };
+  });
+}
+
+
+/**
+ * Usuarios y sus roles, sólo para la pantalla de administración.
+ *
+ * La ruta ya está limitada a ADMIN en el middleware, pero esta función es
+ * alcanzable como Server Action directa; por eso vuelve a comprobar el rol.
+ */
+export async function listarUsuarios(): Promise<UsuarioLista[]> {
+  const sesion = await exigirSesion();
+  if (!sesion.roles.includes("ADMIN")) {
+    throw new Error("No tienes permiso para ver los usuarios del sistema.");
+  }
+
+  const filas = await prisma.usuario.findMany({
+    orderBy: [{ activo: "desc" }, { nombres: "asc" }],
+    select: {
+      id: true,
+      nombres: true,
+      apellidos: true,
+      email: true,
+      activo: true,
+      roles: { select: { rol: { select: { codigo: true } } } },
+    },
+  });
+
+  return filas.map((u) => ({
+    id: aId(u.id),
+    nombre: `${u.nombres} ${u.apellidos}`.trim(),
+    email: u.email,
+    roles: u.roles.map((r) => r.rol.codigo as Rol),
+    activo: u.activo,
   }));
 }
 
 export async function obtenerContratista(id: string): Promise<Contratista | undefined> {
   await exigirSesion();
 
-  const requeridosPorTipo = await prisma.checklistItem.groupBy({
-    by: ["documentoEsperado"],
-    where: { obligatorio: true, checklist: { activo: true } },
-  });
-  const requeridos = new Set(requeridosPorTipo.map((r) => r.documentoEsperado));
+  const requeridos = await requeridosPorTipoPersonal();
 
   const c = await prisma.contratista.findUnique({
     where: { id: Number(id) },
@@ -197,7 +345,7 @@ export async function obtenerContratista(id: string): Promise<Contratista | unde
     telefono: c.telefono ?? undefined,
     estado: c.estado,
     creadoEn: aISO(c.creadoEn),
-    ...resumirDocumentos(c.documentos, requeridos),
+    ...resumirDocumentos(c.documentos, requeridos.get(c.tipoPersonalId) ?? new Set()),
   };
 }
 
@@ -213,22 +361,18 @@ export async function listarContratos(): Promise<Contrato[]> {
       contratista: { include: { tipoPersonal: { select: { codigo: true } } } },
       supervisor: { select: { nombres: true, apellidos: true } },
       actividades: { include: { soportes: { select: { iaValidado: true } } } },
+      informes: { select: { valorEjecutado: true, estado: true } },
     },
     orderBy: { creadoEn: "desc" },
   });
 
   return filas.map((k) => {
-    // Ejecución ponderada: cada actividad aporta su peso si tiene soportes coherentes.
-    const pesoTotal = k.actividades.reduce((s, a) => s + Number(a.peso), 0) || 1;
-    const pesoEjecutado = k.actividades.reduce((s, a) => {
-      const coherentes = a.soportes.filter((so) => so.iaValidado !== "INCONSISTENTE").length;
-      return s + (coherentes > 0 ? Number(a.peso) : 0);
-    }, 0);
-
-    const meses = Math.max(
-      1,
-      Math.round((k.fechaFin.getTime() - k.fechaInicio.getTime()) / (1000 * 60 * 60 * 24 / 30)),
-    );
+    // Avance económico: lo ejecutado en los informes no rechazados frente al
+    // valor total. Las actividades ya no pesan en el porcentaje.
+    const valorTotal = aNumero(k.valorTotal);
+    const valorEjecutado = k.informes
+      .filter((i) => i.estado !== "RECHAZADO")
+      .reduce((s, i) => s + aNumero(i.valorEjecutado), 0);
 
     return {
       id: aId(k.id),
@@ -240,11 +384,14 @@ export async function listarContratos(): Promise<Contrato[]> {
       estado: k.estado,
       dependencia: k.dependencia ?? "",
       supervisor: k.supervisor ? nombreCompleto(k.supervisor) : "Sin asignar",
-      valorMensual: Math.round(aNumero(k.valorTotal) / meses),
-      valorTotal: aNumero(k.valorTotal),
+      valorMensual: Math.round(
+        valorMensualPactado(valorTotal, k.fechaInicio, k.fechaFin),
+      ),
+      valorTotal,
+      valorEjecutado,
       inicio: aISO(k.fechaInicio),
       fin: aISO(k.fechaFin),
-      ejecucion: Math.round((pesoEjecutado / pesoTotal) * 100),
+      ejecucion: porcentajeAcumulado(valorEjecutado, valorTotal),
       actividadesTotal: k.actividades.length,
       actividadesValidadas: k.actividades.filter((a) =>
         a.soportes.some((so) => so.iaValidado !== "INCONSISTENTE"),
@@ -270,21 +417,16 @@ export async function obtenerContrato(id: string): Promise<ContratoDetalle | und
       contratista: { include: { tipoPersonal: { select: { codigo: true } } } },
       supervisor: { select: { nombres: true, apellidos: true } },
       actividades: { include: { soportes: { select: { iaValidado: true } } } },
+      informes: { select: { valorEjecutado: true, estado: true } },
       documentos: { orderBy: { creadoEn: "desc" } },
     },
   });
   if (!k) return undefined;
 
-  const pesoTotal = k.actividades.reduce((s, a) => s + Number(a.peso), 0) || 1;
-  const pesoEjecutado = k.actividades.reduce((s, a) => {
-    const coherentes = a.soportes.filter((so) => so.iaValidado !== "INCONSISTENTE").length;
-    return s + (coherentes > 0 ? Number(a.peso) : 0);
-  }, 0);
-
-  const meses = Math.max(
-    1,
-    Math.round((k.fechaFin.getTime() - k.fechaInicio.getTime()) / (1000 * 60 * 60 * 24 / 30)),
-  );
+  const valorTotal = aNumero(k.valorTotal);
+  const valorEjecutado = k.informes
+    .filter((i) => i.estado !== "RECHAZADO")
+    .reduce((s, i) => s + aNumero(i.valorEjecutado), 0);
 
   return {
     id: aId(k.id),
@@ -296,11 +438,14 @@ export async function obtenerContrato(id: string): Promise<ContratoDetalle | und
     estado: k.estado,
     dependencia: k.dependencia ?? "",
     supervisor: k.supervisor ? nombreCompleto(k.supervisor) : "Sin asignar",
-    valorMensual: Math.round(aNumero(k.valorTotal) / meses),
-    valorTotal: aNumero(k.valorTotal),
+    valorMensual: Math.round(
+      valorMensualPactado(valorTotal, k.fechaInicio, k.fechaFin),
+    ),
+    valorTotal,
+    valorEjecutado,
     inicio: aISO(k.fechaInicio),
     fin: aISO(k.fechaFin),
-    ejecucion: Math.round((pesoEjecutado / pesoTotal) * 100),
+    ejecucion: porcentajeAcumulado(valorEjecutado, valorTotal),
     actividadesTotal: k.actividades.length,
     actividadesValidadas: k.actividades.filter((a) =>
       a.soportes.some((so) => so.iaValidado !== "INCONSISTENTE"),
@@ -392,7 +537,9 @@ function aRadicacionDTO(r: {
     fecha: aISO(r.creadoEn),
     documentosDetectados: r.documentosDetectados,
     confianzaPromedio: aNumero(r.confianzaPromedio),
-    faltantes: documentos.filter((d) => d.estado === "PENDIENTE" && d.requerido).length,
+    faltantes: documentos.filter(
+      (d) => d.requerido && (d.estado === "PENDIENTE" || d.estado === "ILEGIBLE"),
+    ).length,
     vencidos: documentos.filter((d) => d.estado === "VENCIDO").length,
     documentos,
   };
@@ -427,25 +574,107 @@ export async function listarInformes(): Promise<Informe[]> {
 
   const filas = await prisma.informe.findMany({
     include: {
-      contrato: { select: { numero: true } },
+      contrato: {
+        select: { numero: true, valorTotal: true, fechaInicio: true, fechaFin: true },
+      },
       contratista: { select: { nombres: true, apellidos: true } },
       _count: { select: { soportes: true } },
     },
     orderBy: { creadoEn: "desc" },
   });
 
-  return filas.map((i) => ({
+  return filas.map((i) => {
+    const valor = aNumero(i.valorEjecutado);
+    return {
+      id: aId(i.id),
+      numero: i.numero,
+      contrato: i.contrato.numero,
+      contratistaId: aId(i.contratistaId),
+      contratista: nombreCompleto(i.contratista),
+      periodo: aNombrePeriodo(i.periodo),
+      estado: i.estado,
+      soportes: i._count.soportes,
+      ejecucion: porcentajeDelPeriodo(
+        valor,
+        aNumero(i.contrato.valorTotal),
+        i.contrato.fechaInicio,
+        i.contrato.fechaFin,
+      ),
+      valor,
+      fecha: aISO(i.creadoEn),
+    };
+  });
+}
+
+export async function obtenerInforme(id: string): Promise<InformeDetalle | undefined> {
+  await exigirSesion();
+
+  const informeId = Number(id);
+  if (!Number.isInteger(informeId) || informeId <= 0) return undefined;
+
+  const i = await prisma.informe.findUnique({
+    where: { id: informeId },
+    include: {
+      contrato: {
+        select: {
+          id: true,
+          numero: true,
+          valorTotal: true,
+          fechaInicio: true,
+          fechaFin: true,
+        },
+      },
+      contratista: { select: { nombres: true, apellidos: true } },
+      soportes: { orderBy: { id: "asc" } },
+    },
+  });
+  if (!i) return undefined;
+
+  const valor = aNumero(i.valorEjecutado);
+
+  return {
     id: aId(i.id),
     numero: i.numero,
+    contratoId: aId(i.contratoId),
     contrato: i.contrato.numero,
+    contratistaId: aId(i.contratistaId),
     contratista: nombreCompleto(i.contratista),
     periodo: aNombrePeriodo(i.periodo),
+    periodoISO: i.periodo,
     estado: i.estado,
-    soportes: i._count.soportes,
-    ejecucion: aNumero(i.porcentajeEjecucion),
-    valor: 0, // el valor sale de la cuenta de cobro asociada; se completa al consultarla
+    soportes: i.soportes.length,
+    ejecucion: porcentajeDelPeriodo(
+      valor,
+      aNumero(i.contrato.valorTotal),
+      i.contrato.fechaInicio,
+      i.contrato.fechaFin,
+    ),
+    valor,
+    valorPagado: i.valorPagado == null ? undefined : aNumero(i.valorPagado),
     fecha: aISO(i.creadoEn),
-  }));
+    tipo: i.tipo,
+    fechaDesde: aISO(i.fechaDesde) || undefined,
+    fechaHasta: aISO(i.fechaHasta) || undefined,
+    horasCertificadas: i.horasCertificadas == null ? undefined : aNumero(i.horasCertificadas),
+    rp: i.rp ?? null,
+    rubro: i.rubro ?? null,
+    descripcion: i.descripcion ?? "",
+    soportesDetalle: i.soportes.map((s) => {
+      const punto = s.archivoUrl.lastIndexOf(".");
+      const extension = punto >= 0 ? s.archivoUrl.slice(punto) : "";
+      return {
+        id: aId(s.id),
+        descripcion: s.descripcion ?? "",
+        nombreArchivo: s.nombreOriginal ?? `${s.descripcion ?? "anexo"}${extension}`,
+        bytes: s.tamanoBytes ?? undefined,
+        fechaActividad: aISO(s.fechaActividad) || undefined,
+        iaValidado: s.iaValidado,
+        confianza: s.iaConfianza == null ? undefined : aNumero(s.iaConfianza),
+        creadoEn: aISO(s.creadoEn),
+        actualizadoEn: aISO(s.actualizadoEn),
+      };
+    }),
+  };
 }
 
 export async function listarCuentas(): Promise<CuentaCobro[]> {
@@ -453,24 +682,46 @@ export async function listarCuentas(): Promise<CuentaCobro[]> {
 
   const filas = await prisma.cuentaCobro.findMany({
     include: {
-      contrato: { select: { numero: true, contratista: { select: { nombres: true, apellidos: true } } } },
-      informe: { select: { periodo: true } },
+      contrato: {
+        select: {
+          numero: true,
+          contratistaId: true,
+          valorTotal: true,
+          fechaInicio: true,
+          fechaFin: true,
+          contratista: { select: { nombres: true, apellidos: true } },
+        },
+      },
+      informe: { select: { periodo: true, valorEjecutado: true } },
+      _count: { select: { actas: true } },
     },
     orderBy: { creadoEn: "desc" },
   });
 
-  return filas.map((c) => ({
-    id: aId(c.id),
-    numero: c.numero,
-    tipo: c.tipo,
-    contrato: c.contrato.numero,
-    contratista: nombreCompleto(c.contrato.contratista),
-    periodo: aNombrePeriodo(c.informe.periodo),
-    valor: aNumero(c.valorCalculado),
-    estado: c.estado,
-    fecha: aISO(c.creadoEn),
-    ejecucion: aNumero(c.porcentajeEjecucion),
-  }));
+  return filas.map((c) => {
+    // La propuesta vigente es la ejecución económica del informe; si no está
+    // diligenciada, se mantiene el valor con el que se generó la cuenta.
+    const valor = aNumero(c.informe.valorEjecutado) || aNumero(c.valorCalculado);
+    return {
+      id: aId(c.id),
+      numero: c.numero,
+      tipo: c.tipo,
+      contrato: c.contrato.numero,
+      contratistaId: aId(c.contrato.contratistaId),
+      contratista: nombreCompleto(c.contrato.contratista),
+      periodo: aNombrePeriodo(c.informe.periodo),
+      valor,
+      estado: c.estado,
+      fecha: aISO(c.creadoEn),
+      ejecucion: porcentajeDelPeriodo(
+        valor,
+        aNumero(c.contrato.valorTotal),
+        c.contrato.fechaInicio,
+        c.contrato.fechaFin,
+      ),
+      tieneActa: c._count.actas > 0,
+    };
+  });
 }
 
 export async function listarActas(): Promise<Acta[]> {
@@ -479,7 +730,13 @@ export async function listarActas(): Promise<Acta[]> {
   const filas = await prisma.acta.findMany({
     include: {
       cuentaCobro: { select: { tipo: true } },
-      contrato: { select: { numero: true, contratista: { select: { nombres: true, apellidos: true } } } },
+      contrato: {
+        select: {
+          numero: true,
+          contratistaId: true,
+          contratista: { select: { nombres: true, apellidos: true } },
+        },
+      },
     },
     orderBy: { creadoEn: "desc" },
   });
@@ -488,6 +745,7 @@ export async function listarActas(): Promise<Acta[]> {
     id: aId(a.id),
     numero: a.numero,
     contrato: a.contrato.numero,
+    contratistaId: aId(a.contrato.contratistaId),
     contratista: nombreCompleto(a.contrato.contratista),
     tipo: a.cuentaCobro.tipo,
     estado: a.estado,
@@ -515,6 +773,94 @@ export async function obtenerActaDetalle(id: string): Promise<DatosActa | null> 
   if (!Number.isInteger(actaId) || actaId <= 0) return null;
 
   return cargarDatosActa(actaId);
+}
+
+/* ------------------------------------------------------------------ */
+/* Expediente del contratista                                          */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Nombres legibles del catálogo de documentos. El código crudo se guarda en
+ * mayúsculas (`HOJA_DE_VIDA`), pero en pantalla debe leerse "Hoja de vida".
+ */
+const NOMBRE_DOCUMENTO: Record<string, string> = {
+  HOJA_DE_VIDA: "Hoja de vida",
+  HOJA_DE_VIDA_SIGEP: "Hoja de vida (SIGEP)",
+  CEDULA: "Cédula de ciudadanía",
+  TITULO: "Título profesional",
+  RETHUS: "RETHUS",
+  ESPECIALIDAD: "Certificado de especialidad",
+  VACUNACION: "Certificado de vacunación",
+  EPS: "Afiliación a EPS",
+  ARL: "Afiliación a ARL",
+  SEGURIDAD_SOCIAL: "Planilla de seguridad social",
+  CERTIFICADO: "Certificado",
+  PLAN_ANUAL_ADQUISICIONES: "Plan Anual de Adquisiciones",
+  ESTUDIO_PREVIO: "Estudio previo",
+};
+
+function nombreDocumento(codigo: string) {
+  return (
+    NOMBRE_DOCUMENTO[codigo] ??
+    codigo
+      .replace(/_/g, " ")
+      .toLowerCase()
+      .replace(/^./, (l) => l.toUpperCase())
+  );
+}
+
+/**
+ * Expediente completo de un contratista.
+ *
+ * Se compone con los listados ya existentes (contratos, informes, cuentas,
+ * actas y radicaciones) filtrados por persona, en vez de duplicar aquí su
+ * mapeo. El hospital maneja decenas de contratos, no miles, así que el costo
+ * de traer las listas es despreciable y se evita que el expediente y el módulo
+ * muestren números distintos.
+ */
+export async function obtenerExpedienteContratista(
+  id: string,
+): Promise<ExpedienteContratista | undefined> {
+  await exigirSesion();
+
+  const contratistaId = Number(id);
+  if (!Number.isInteger(contratistaId) || contratistaId <= 0) return undefined;
+
+  const [contratista, documentos, radicaciones, contratos, informes, cuentas, actas] =
+    await Promise.all([
+      obtenerContratista(id),
+      prisma.contratistaDocumento.findMany({
+        where: { contratistaId },
+        orderBy: [{ tipoDocumento: "asc" }, { creadoEn: "desc" }],
+      }),
+      listarRadicaciones(),
+      listarContratos(),
+      listarInformes(),
+      listarCuentas(),
+      listarActas(),
+    ]);
+
+  if (!contratista) return undefined;
+
+  return {
+    contratista,
+    documentos: documentos.map((d) => ({
+      id: aId(d.id),
+      codigo: d.tipoDocumento,
+      nombre: nombreDocumento(d.tipoDocumento),
+      estado: d.estado as EstadoDocumento,
+      vencimiento: aISO(d.fechaVencimiento) || undefined,
+      confianza: d.iaConfianza != null ? aNumero(d.iaConfianza) : undefined,
+      nombreArchivo: d.nombreOriginal ?? undefined,
+      bytes: d.tamanoBytes ?? undefined,
+      creadoEn: aISO(d.creadoEn),
+    })),
+    radicaciones: radicaciones.filter((r) => r.contratistaId === id),
+    contratos: contratos.filter((c) => c.contratistaId === id),
+    informes: informes.filter((i) => i.contratistaId === id),
+    cuentas: cuentas.filter((c) => c.contratistaId === id),
+    actas: actas.filter((a) => a.contratistaId === id),
+  };
 }
 
 /** '2026-09' → 'Septiembre 2026' (es-CO, sin depender de la zona horaria). */
@@ -547,11 +893,14 @@ export async function listarAlertas(): Promise<Alerta[]> {
 
   return filas.map((a) => ({
     id: aId(a.id),
+    tipo: a.tipo,
     severidad: a.severidad,
     titulo: a.mensaje,
     detalle: a.mensaje,
     fecha: aISO(a.creadoEn),
     entidad: a.entidad ? `${a.entidad}${a.entidadId ? ` #${a.entidadId}` : ""}` : "—",
+    entidadTipo: a.entidad ?? null,
+    entidadId: a.entidadId ? aId(a.entidadId) : null,
     leida: a.atendida,
   }));
 }

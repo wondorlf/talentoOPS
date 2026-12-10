@@ -8,7 +8,12 @@ export default async function DashboardLayout({ children }: { children: React.Re
   if (!sesion) redirect("/login");
 
   return (
-    <AppShell rol={sesion.rol} nombre={sesion.nombre}>
+    <AppShell
+      rol={sesion.rol}
+      nombre={sesion.nombre}
+      esAdmin={sesion.rolesReales.includes("ADMIN")}
+      vistaRol={sesion.vistaRol}
+    >
       {children}
     </AppShell>
   );

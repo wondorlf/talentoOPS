@@ -460,12 +460,24 @@ model InformeSoporte {
   informeId       Int                @map("informe_id")
   actividadId     Int?               @map("actividad_id")
   archivoUrl      String             @map("archivo_url") @db.VarChar(500)
+
+  // --- ADICIÓN: identidad del anexo original ------------------------------
+  // Igual que en los documentos del contratista y del contrato: se conserva
+  // el nombre con el que llegó, su tipo MIME, tamaño y huella. Permite
+  // descargarlo con su nombre real y comprobar que no cambió.
+  nombreOriginal  String?            @map("nombre_original") @db.VarChar(255)
+  mimeType        String?            @map("mime_type") @db.VarChar(100)
+  tamanoBytes     Int?               @map("tamano_bytes")
+  hashSha256      String?            @map("hash_sha256") @db.VarChar(64)
+
   descripcion     String?            @db.VarChar(255)
   fechaActividad  DateTime?          @map("fecha_actividad") @db.Date
   iaTextoExtraido String?            @map("ia_texto_extraido") @db.LongText
   iaConfianza     Decimal?           @map("ia_confianza") @db.Decimal(5, 2)
   origenTexto     OrigenTexto        @default(NATIVO) @map("origen_texto")
   iaValidado      EstadoIaValidacion @default(PENDIENTE) @map("ia_validado")
+  creadoEn        DateTime           @default(now()) @map("creado_en")
+  actualizadoEn   DateTime           @default(now()) @updatedAt @map("actualizado_en")
 
   informe   Informe             @relation(fields: [informeId], references: [id], onDelete: Cascade)
   actividad ContratoActividad?  @relation(fields: [actividadId], references: [id])

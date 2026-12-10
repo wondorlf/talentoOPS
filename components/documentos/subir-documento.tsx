@@ -14,6 +14,7 @@ import { Alert } from "@/components/shared/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { formatBytes } from "@/lib/format";
 import { toast } from "sonner";
 
 /**
@@ -222,7 +223,7 @@ export function SubirDocumento({
                 <FileText className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
                 {archivo.name}
               </p>
-              <p className="text-xs text-slate-400">{(archivo.size / 1024).toFixed(0)} KB</p>
+              <p className="text-xs text-slate-400">{formatBytes(archivo.size)}</p>
               <Button variant="ghost" size="sm" onClick={limpiar} disabled={subiendo}>
                 <X className="h-4 w-4" /> Quitar
               </Button>
@@ -281,7 +282,7 @@ export function SubirDocumento({
               <DatoRotulo label="Tipo de documento" valor={resultado.registro.tipo} />
               <DatoRotulo
                 label="Archivo"
-                valor={`${resultado.registro.nombreOriginal} · ${(resultado.registro.bytes / 1024).toFixed(0)} KB`}
+                valor={`${resultado.registro.nombreOriginal} · ${formatBytes(resultado.registro.bytes)}`}
               />
               <DatoRotulo
                 label="Número de contrato detectado"

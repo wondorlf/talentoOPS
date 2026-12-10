@@ -2,33 +2,68 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { FileSignature, FileText, Sparkles, Stamp } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Download, FileSignature, FileText, Sparkles } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { DataTable, type Columna } from "@/components/shared/data-table";
-import { Alert, Progress } from "@/components/shared/alert";
+import { Alert } from "@/components/shared/alert";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { EstadoActaBadge } from "@/components/shared/status-badge";
 import { useDatos, mensajeError } from "@/hooks/use-datos";
-import { listarActas, listarContratos } from "@/lib/data/repositorio";
+import { useSesion } from "@/hooks/use-sesion";
+import { descargarCsv } from "@/lib/csv";
+import { listarActas, listarCuentas } from "@/lib/data/repositorio";
+import { generarActaBorrador } from "@/lib/data/escrituras";
 import type { Acta } from "@/lib/data/tipos";
 import { formatDate, formatMoney, formatPercent } from "@/lib/format";
 import { toast } from "sonner";
 
 export default function Actas() {
   const { data, isLoading, isError, error, refetch } = useDatos<Acta[]>(["actas"], listarActas);
-  const contratos = useDatos(["contratos"], listarContratos);
+  const cuentas = useDatos(["cuentas"], listarCuentas);
+  const queryClient = useQueryClient();
+  const sesion = useSesion();
+  const puedeGenerar =
+    sesion.data?.roles.some((r) =>
+      ["ADMIN", "GERENCIA", "SUPERVISOR", "JURIDICO"].includes(r),
+    ) ?? false;
+
   const [generando, setGenerando] = useState(false);
   const [dialogo, setDialogo] = useState(false);
+  const [cuentaId, setCuentaId] = useState("");
+  const [observaciones, setObservaciones] = useState("");
+
+  const cuentasDisponibles = (cuentas.data ?? []).filter(
+    (c) => c.estado !== "RECHAZADA",
+  );
+  const cuentaSeleccionada = cuentasDisponibles.find((c) => c.id === cuentaId);
 
   async function generarActa() {
+    if (!cuentaId) {
+      toast.error("Selecciona la cuenta de cobro que soporta el acta.");
+      return;
+    }
     setGenerando(true);
-    // Simula la llamada al orquestador IA (extracción + redacción del borrador).
-    await new Promise((r) => setTimeout(r, 1600));
-    setGenerando(false);
-    setDialogo(false);
-    toast.success("Borrador ACTA-2026-039 generado. Queda pendiente tu revisión.");
+    try {
+      const acta = await generarActaBorrador({
+        cuentaCobroId: cuentaId,
+        observaciones,
+      });
+      await queryClient.invalidateQueries({ queryKey: ["actas"] });
+      await queryClient.invalidateQueries({ queryKey: ["kpis"] });
+      setDialogo(false);
+      setCuentaId("");
+      setObservaciones("");
+      toast.success(`${acta.numero} generada como borrador. Queda pendiente tu firma.`);
+    } catch (e) {
+      toast.error(mensajeError(e));
+    } finally {
+      setGenerando(false);
+    }
   }
 
   const columnas: Columna<Acta>[] = [
@@ -99,12 +134,41 @@ export default function Actas() {
         description="Actas de supervisión prellenadas con los datos del contrato, la ejecución del período y las validaciones. La IA redacta; el supervisor revisa y firma."
         actions={
           <>
-            <Button variant="secondary">
-              <Stamp className="h-4 w-4" /> Historial de firmas
+            <Button
+              variant="secondary"
+              onClick={() =>
+                descargarCsv(
+                  `actas-${new Date().toISOString().slice(0, 10)}`,
+                  [
+                    "Número",
+                    "Contrato",
+                    "Contratista",
+                    "Tipo",
+                    "Ejecución %",
+                    "Valor",
+                    "Estado",
+                    "Fecha",
+                  ],
+                  (data ?? []).map((a) => [
+                    a.numero,
+                    a.contrato,
+                    a.contratista,
+                    a.tipo,
+                    Math.round(a.ejecucion),
+                    a.valor,
+                    a.estado,
+                    a.fecha,
+                  ]),
+                )
+              }
+            >
+              <Download className="h-4 w-4" /> Exportar actas
             </Button>
-            <Button onClick={() => setDialogo(true)}>
-              <Sparkles className="h-4 w-4" /> Generar acta con IA
-            </Button>
+            {puedeGenerar && (
+              <Button onClick={() => setDialogo(true)}>
+                <Sparkles className="h-4 w-4" /> Generar acta con IA
+              </Button>
+            )}
           </>
         }
       />
@@ -141,47 +205,66 @@ export default function Actas() {
           size="lg"
         >
           <div className="space-y-4">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <label htmlFor="cto" className="block text-xs font-semibold text-slate-700">
-                  Contrato
-                </label>
-                <select
-                  id="cto"
-                  className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
-                >
-                  {(contratos.data ?? []).map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.numero} — {c.contratista}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="space-y-1.5">
-                <label htmlFor="per" className="block text-xs font-semibold text-slate-700">
-                  Período
-                </label>
-                <select
-                  id="per"
-                  className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
-                >
-                  <option>Octubre 2026</option>
-                  <option>Septiembre 2026</option>
-                </select>
-              </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="cta" required>Cuenta de cobro</Label>
+              <Select
+                id="cta"
+                value={cuentaId}
+                onChange={(e) => setCuentaId(e.target.value)}
+              >
+                <option value="">Selecciona la cuenta que soporta el acta…</option>
+                {cuentasDisponibles.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.numero} — {c.contratista} · {formatMoney(c.valor)} ({c.periodo})
+                  </option>
+                ))}
+              </Select>
             </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="obs">Observaciones del supervisor</Label>
+              <textarea
+                id="obs"
+                rows={3}
+                value={observaciones}
+                onChange={(e) => setObservaciones(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                placeholder="Incidencias, ajustes o salvedades del periodo…"
+              />
+            </div>
+
+            {cuentaSeleccionada && (
+              <div className="grid grid-cols-1 gap-3 rounded-xl border border-blue-200 bg-blue-50/60 p-4 sm:grid-cols-2">
+                <div>
+                  <p className="micro-label">Valor propuesto</p>
+                  <p className="mt-1 text-xl font-bold tabular-nums text-slate-900">
+                    {formatMoney(cuentaSeleccionada.valor)}
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    Lo ejecutado en el informe; si faltaba, el valor mensual pactado.
+                  </p>
+                </div>
+                <div>
+                  <p className="micro-label">Ejecución del periodo</p>
+                  <p className="mt-1 text-xl font-bold tabular-nums text-slate-900">
+                    {formatPercent(cuentaSeleccionada.ejecucion)}
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    Calculado frente al valor mensual del contrato.
+                  </p>
+                </div>
+              </div>
+            )}
 
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-              <p className="micro-label">La IA incluirá</p>
+              <p className="micro-label">El borrador incluirá</p>
               <ul className="mt-2 space-y-1.5 text-sm text-slate-600">
-                <li>· Datos del contrato, partes y vigencia.</li>
-                <li>· Porcentaje de ejecución del período y soportes recibidos.</li>
-                <li>· Observaciones del supervisor y validaciones de jurídico.</li>
-                <li>· Sugerencia de texto para los avances y las incidencias.</li>
+                <li>· Contrato, contratista, periodo e informe de origen.</li>
+                <li>· Valor del periodo y su equivalente en letras.</li>
+                <li>· Porcentaje de ejecución económica del periodo.</li>
+                <li>· Las observaciones que escribas arriba.</li>
               </ul>
             </div>
-
-            <Progress value={generando ? 65 : 0} label="Progreso del borrador" />
           </div>
 
           <DialogFooter>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bot, Palette, Save, ShieldCheck, Users } from "lucide-react";
+import { Bot, Check, Minus, Palette, Save, ShieldCheck, Users } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { Alert } from "@/components/shared/alert";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
@@ -10,8 +10,12 @@ import { Input, Select } from "@/components/ui/input";
 import { Label, FormHint } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { DataTable, type Columna } from "@/components/shared/data-table";
+import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { ROL_LABEL } from "@/lib/navigation";
-import type { Rol } from "@/lib/data/tipos";
+import { PERMISOS_MODULO, ROLES_MATRIZ } from "@/lib/permisos";
+import { useDatos, mensajeError } from "@/hooks/use-datos";
+import { listarUsuarios } from "@/lib/data/repositorio";
+import type { UsuarioLista } from "@/lib/data/tipos";
 import { toast } from "sonner";
 
 const COLORES_MARCA = [
@@ -28,25 +32,64 @@ const IA_OPCIONES = [
   { valor: "HIBRIDO", label: "Híbrido (recomendado) — router por sensibilidad" },
 ];
 
-const USUARIOS: { nombre: string; rol: Rol; email: string; activo: boolean }[] = [
-  { nombre: "Felipe Gómez Ríos", rol: "SUPERVISOR", email: "f.gomez@hospital-tauramena.gov.co", activo: true },
-  { nombre: "Sandra Riaño Casas", rol: "TALENTO_HUMANO", email: "s.riano@hospital-tauramena.gov.co", activo: true },
-  { nombre: "Jorge Anaya Pérez", rol: "JURIDICO", email: "j.anaya@hospital-tauramena.gov.co", activo: true },
-  { nombre: "Marcela Torres Díaz", rol: "ADMIN", email: "m.torres@hospital-tauramena.gov.co", activo: true },
-  { nombre: "Paula Rentería Gómez", rol: "GERENCIA", email: "p.renteria@hospital-tauramena.gov.co", activo: false },
-];
+const CLAVE_PREFERENCIAS = "talentops.config";
+const PREFERENCIAS_DEFECTO = { color: "#2563EB", routerIA: "HIBRIDO", umbral: "85" };
 
 export default function Configuracion() {
-  const [color, setColor] = useState("#2563EB");
-  const [routerIA, setRouterIA] = useState("HIBRIDO");
-  const [umbral, setUmbral] = useState("85");
+  const [color, setColor] = useState(PREFERENCIAS_DEFECTO.color);
+  const [routerIA, setRouterIA] = useState(PREFERENCIAS_DEFECTO.routerIA);
+  const [umbral, setUmbral] = useState(PREFERENCIAS_DEFECTO.umbral);
+  const [matrizAbierto, setMatrizAbierto] = useState(false);
+  const usuarios = useDatos<UsuarioLista[]>(["usuarios"], listarUsuarios);
+
+  // Recupera las preferencias de esta estación (marca y router de IA).
+  // `localStorage` sólo existe en el navegador, así que no se puede leer
+  // durante el render sin romper la hidratación: se sincroniza al montar.
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    try {
+      const crudo = localStorage.getItem(CLAVE_PREFERENCIAS);
+      if (!crudo) return;
+      const guardado = JSON.parse(crudo) as Partial<typeof PREFERENCIAS_DEFECTO>;
+      if (typeof guardado.color === "string") setColor(guardado.color);
+      if (typeof guardado.routerIA === "string") setRouterIA(guardado.routerIA);
+      if (typeof guardado.umbral === "string") setUmbral(guardado.umbral);
+    } catch {
+      // Si el navegador bloquea el almacenamiento, se usan los valores por defecto.
+    }
+  }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   // Aplica el color de marca en runtime sobre el token `--brand-primary`.
   useEffect(() => {
     document.documentElement.style.setProperty("--brand-primary", color);
   }, [color]);
 
-  const columnas: Columna<(typeof USUARIOS)[number]>[] = [
+  function guardarPreferencias() {
+    try {
+      localStorage.setItem(
+        CLAVE_PREFERENCIAS,
+        JSON.stringify({ color, routerIA, umbral }),
+      );
+      toast.success("Preferencias guardadas en este navegador.");
+    } catch {
+      toast.error("El navegador no permitió guardar las preferencias.");
+    }
+  }
+
+  function restablecerPreferencias() {
+    setColor(PREFERENCIAS_DEFECTO.color);
+    setRouterIA(PREFERENCIAS_DEFECTO.routerIA);
+    setUmbral(PREFERENCIAS_DEFECTO.umbral);
+    try {
+      localStorage.removeItem(CLAVE_PREFERENCIAS);
+    } catch {
+      // Sin almacenamiento, los valores ya volvieron a su estado inicial.
+    }
+    toast.success("Preferencias restablecidas.");
+  }
+
+  const columnas: Columna<UsuarioLista>[] = [
     {
       key: "nombre",
       header: "Usuario",
@@ -57,7 +100,23 @@ export default function Configuracion() {
         </div>
       ),
     },
-    { key: "rol", header: "Rol", render: (u) => <Badge variant="info">{ROL_LABEL[u.rol]}</Badge> },
+    {
+      key: "rol",
+      header: "Roles",
+      render: (u) => (
+        <div className="flex flex-wrap gap-1">
+          {u.roles.length > 0 ? (
+            u.roles.map((r) => (
+              <Badge key={r} variant="info">
+                {ROL_LABEL[r] ?? r}
+              </Badge>
+            ))
+          ) : (
+            <span className="text-xs text-slate-400">Sin rol</span>
+          )}
+        </div>
+      ),
+    },
     {
       key: "activo",
       header: "Estado",
@@ -73,7 +132,7 @@ export default function Configuracion() {
         title="Configuración"
         description="Parámetros generales del sistema, marca, router de IA y administración de usuarios y roles."
         actions={
-          <Button onClick={() => toast.success("Configuración guardada.")}>
+          <Button onClick={guardarPreferencias}>
             <Save className="h-4 w-4" /> Guardar cambios
           </Button>
         }
@@ -183,8 +242,10 @@ export default function Configuracion() {
               </Alert>
             </CardContent>
             <CardFooter>
-              <Button variant="secondary">Restablecer</Button>
-              <Button onClick={() => toast.success("Parámetros de IA actualizados.")}>
+              <Button variant="secondary" onClick={restablecerPreferencias}>
+                Restablecer
+              </Button>
+              <Button onClick={guardarPreferencias}>
                 <Save className="h-4 w-4" /> Guardar
               </Button>
             </CardFooter>
@@ -203,22 +264,81 @@ export default function Configuracion() {
           <div className="p-4">
             <DataTable
               columnas={columnas}
-              filas={USUARIOS}
-              clave={(u) => u.email}
+              filas={usuarios.data ?? []}
+              clave={(u) => u.id}
+              cargando={usuarios.isLoading}
+              error={usuarios.isError ? mensajeError(usuarios.error) : null}
+              onReintentar={() => usuarios.refetch()}
               vacioTitulo="Sin usuarios"
-              vacioAccion={<Button size="sm">Invitar usuario</Button>}
+              vacioAccion={<Button size="sm" disabled title="Alta de usuarios fuera del alcance actual">Invitar usuario</Button>}
             />
           </div>
           <CardFooter className="justify-between">
             <span className="flex items-center gap-1.5 text-[11px] uppercase tracking-wide text-slate-400">
               <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> Sesión de 8 horas
             </span>
-            <Button variant="soft" size="sm" micro onClick={() => toast.info("Matriz de permisos (demo).")}>
+            <Button variant="soft" size="sm" micro onClick={() => setMatrizAbierto(true)}>
               Ver matriz
             </Button>
           </CardFooter>
         </Card>
       </div>
+
+      <Dialog open={matrizAbierto} onOpenChange={setMatrizAbierto}>
+        <DialogContent
+          title="Matriz de permisos"
+          description="La misma regla que aplica el middleware: si un módulo no está marcado, la URL redirige al panel con acceso denegado."
+          size="xl"
+        >
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[720px] border-collapse text-left text-sm">
+              <thead className="bg-slate-50 [&>tr]:border-b [&>tr]:border-slate-200">
+                <tr>
+                  <th scope="col" className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                    Módulo
+                  </th>
+                  {ROLES_MATRIZ.map((r) => (
+                    <th
+                      key={r}
+                      scope="col"
+                      className="px-3 py-3 text-center text-[11px] font-semibold uppercase tracking-wide text-slate-500"
+                    >
+                      {ROL_LABEL[r] ?? r}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {PERMISOS_MODULO.map((p) => (
+                  <tr key={p.prefijo} className="hover:bg-slate-50">
+                    <td className="px-4 py-3">
+                      <span className="block font-medium text-slate-800">{p.modulo}</span>
+                      <code className="font-mono text-[11px] text-slate-400">{p.prefijo}</code>
+                    </td>
+                    {ROLES_MATRIZ.map((r) => {
+                      const permitido = p.roles.includes(r);
+                      return (
+                        <td key={r} className="px-3 py-3 text-center">
+                          {permitido ? (
+                            <Check className="mx-auto h-4 w-4 text-emerald-600" aria-label="Permitido" />
+                          ) : (
+                            <Minus className="mx-auto h-4 w-4 text-slate-300" aria-label="Sin acceso" />
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <DialogFooter>
+            <Button variant="secondary" onClick={() => setMatrizAbierto(false)}>
+              Cerrar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

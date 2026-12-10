@@ -128,6 +128,20 @@ export const ROL_LABEL: Record<Rol, string> = {
   ADMIN: "Administrador",
 };
 
+/**
+ * Orden del selector "Ver como" del administrador.
+ * La vista real (ADMIN) va primero para volver de un clic.
+ */
+export const ROLES_PARA_VISTA: Rol[] = [
+  "ADMIN",
+  "GERENCIA",
+  "JURIDICO",
+  "TALENTO_HUMANO",
+  "SECRETARIA",
+  "SUPERVISOR",
+  "CONTRATISTA",
+];
+
 /** Rol por defecto al entrar en demo. */
 export const ROL_DEMO: Rol = "SUPERVISOR";
 

@@ -32,17 +32,33 @@ const CO_MONEY = new Intl.NumberFormat("es-CO", {
 
 const CO_NUMBER = new Intl.NumberFormat("es-CO");
 
+/**
+ * Convierte a `Date` respetando las fechas sin hora.
+ *
+ * `new Date("2026-01-01")` se interpreta como UTC y en Colombia retrocede al
+ * 31 de diciembre. Las fechas de contrato, periodo y vencimiento son días
+ * completos, así que se construyen en hora local.
+ */
+function aFecha(value: string | Date): Date {
+  if (value instanceof Date) return value;
+  const soloFecha = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (soloFecha) {
+    return new Date(Number(soloFecha[1]), Number(soloFecha[2]) - 1, Number(soloFecha[3]));
+  }
+  return new Date(value);
+}
+
 /** Fecha corta: 12/10/2026 */
 export function formatDate(value: string | Date | null | undefined): string {
   if (!value) return "—";
-  const d = value instanceof Date ? value : new Date(value);
+  const d = aFecha(value);
   return Number.isNaN(d.getTime()) ? "—" : CO_DATE.format(d);
 }
 
 /** Fecha larga: 12 de octubre de 2026 */
 export function formatDateLong(value: string | Date | null | undefined): string {
   if (!value) return "—";
-  const d = value instanceof Date ? value : new Date(value);
+  const d = aFecha(value);
   return Number.isNaN(d.getTime()) ? "—" : CO_DATE_LONG.format(d);
 }
 
@@ -74,7 +90,7 @@ export function formatPercent(value: number | null | undefined, digits = 0): str
 /** Días entre hoy y una fecha futura (negativo = vencido). */
 export function daysUntil(value: string | Date | null | undefined): number | null {
   if (!value) return null;
-  const d = value instanceof Date ? value : new Date(value);
+  const d = aFecha(value);
   if (Number.isNaN(d.getTime())) return null;
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -93,6 +109,15 @@ export function semaforoDeFecha(value: string | Date | null | undefined): Semafo
   if (days <= 7) return "ALERTA";
   if (days <= 30) return "POR_VENCER";
   return "VIGENTE";
+}
+
+/** Tamaño legible: 0,4 KB, 812 KB, 2,3 MB. Nunca muestra "0 KB". */
+export function formatBytes(bytes: number | null | undefined): string {
+  if (!bytes || bytes <= 0) return "—";
+  if (bytes < 1024) return `${bytes} B`;
+  const kb = bytes / 1024;
+  if (kb < 1024) return `${kb < 10 ? kb.toFixed(1).replace(".", ",") : Math.round(kb)} KB`;
+  return `${(kb / 1024).toFixed(1).replace(".", ",")} MB`;
 }
 
 /** Iniciales para avatares: "Ana María Ríos" → "AR" */

@@ -46,6 +46,18 @@ async function main() {
     console.log(`  planillas     : ${datos.planillas.length}`);
     console.log(`  firmas        : ${datos.firmas.length}`);
     console.log(`  valor letras  : ${datos.valorLetras}`);
+    const ss = datos.seguridadSocial;
+    console.log(`  --- control 40 % seguridad social (periodo) ---`);
+    console.log(`    exigido     : ${ss?.exigido}`);
+    console.log(`    aportado    : ${ss?.aportado}  (sólo verificado)`);
+    console.log(`    sin verificar: ${ss?.sinVerificar}`);
+    console.log(`    cumple      : ${ss?.cumple}   cobertura: ${ss?.cobertura ?? "—"} %`);
+    console.log(`    observacion : ${ss?.observacion ?? "ninguna"}`);
+    const sc = datos.seguridadSocialCierre;
+    console.log(`  --- control 40 % al cierre del contrato ---`);
+    console.log(`    exigido     : ${sc.exigido}`);
+    console.log(`    aportado    : ${sc.aportado}   cumple: ${sc.cumple}`);
+    console.log(`    observacion : ${sc.observacion ?? "ninguna"}`);
 
     const buf = await construirExcelActa(datos);
     const salida = `C:\\Users\\mono-\\AppData\\Local\\Temp\\opencode\\${datos.numero}.xlsx`;

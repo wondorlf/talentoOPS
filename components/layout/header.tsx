@@ -1,10 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Bell, Menu, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { iniciales } from "@/lib/format";
 import { ROL_LABEL } from "@/lib/navigation";
+import { useDatos } from "@/hooks/use-datos";
+import { listarAlertas } from "@/lib/data/repositorio";
+import { SelectorVista } from "./selector-vista";
 import type { Rol } from "@/lib/data/tipos";
 
 /**
@@ -14,17 +18,24 @@ import type { Rol } from "@/lib/data/tipos";
 export function Header({
   rol,
   nombre,
+  esAdmin,
+  vistaRol,
   onToggleMobile,
   mobileOpen,
-  cantidadAlertas = 7,
 }: {
   rol: Rol;
   nombre: string;
+  /** La cuenta tiene ADMIN real y puede previsualizar otros roles. */
+  esAdmin: boolean;
+  /** Rol elegido para la vista, o `null` en la vista real. */
+  vistaRol: Rol | null;
   onToggleMobile: () => void;
   mobileOpen: boolean;
-  cantidadAlertas?: number;
 }) {
   const [buscando, setBuscando] = useState(false);
+  // El contador de la campana es el real: alertas abiertas de la base.
+  const alertas = useDatos(["alertas"], listarAlertas);
+  const cantidadAlertas = alertas.data?.filter((a) => !a.leida).length ?? 0;
 
   return (
     <header className="flex h-14 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-4 lg:h-16 lg:px-6">
@@ -56,10 +67,13 @@ export function Header({
       </div>
 
       <div className="ml-auto flex items-center gap-2">
-        <button
-          type="button"
+        {esAdmin && <SelectorVista rolActual={rol} vistaRol={vistaRol} />}
+
+        <Link
+          href="/dashboard/alertas"
           className="relative rounded-lg p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800"
           aria-label={`Alertas: ${cantidadAlertas} sin leer`}
+          title="Ver alertas para corregir"
         >
           <Bell className="h-5 w-5" />
           {cantidadAlertas > 0 && (
@@ -67,7 +81,7 @@ export function Header({
               {cantidadAlertas}
             </span>
           )}
-        </button>
+        </Link>
 
         <div className="flex items-center gap-3 border-l border-slate-200 pl-3">
           <span className="hidden text-right leading-tight sm:block">

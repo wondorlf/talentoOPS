@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Banknote, Download } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { DataTable, type Columna } from "@/components/shared/data-table";
@@ -9,18 +10,22 @@ import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import { EstadoCobroBadge } from "@/components/shared/status-badge";
 import { useDatos, mensajeError } from "@/hooks/use-datos";
+import { useSesion } from "@/hooks/use-sesion";
+import { descargarCsv } from "@/lib/csv";
 import { listarCuentas } from "@/lib/data/repositorio";
+import { cambiarEstadoCuenta, generarActaBorrador } from "@/lib/data/escrituras";
 import type { CuentaCobro } from "@/lib/data/tipos";
 import { formatDate, formatMoney, formatPercent } from "@/lib/format";
 import { toast } from "sonner";
 
 const ESTADOS = [
   { valor: "TODOS", label: "Todos los estados" },
-  { valor: "BORRADOR", label: "Borrador" },
-  { valor: "RADICADA", label: "Radicada" },
-  { valor: "EN_VALIDACION", label: "En validación" },
+  { valor: "GENERADA", label: "Generada" },
+  { valor: "EN_REVISION", label: "En revisión" },
+  { valor: "APROBADA_SUPERVISOR", label: "Aprobada supervisor" },
+  { valor: "VALIDADA", label: "Validada" },
   { valor: "PAGADA", label: "Pagada" },
-  { valor: "GLOSADA", label: "Glosada" },
+  { valor: "RECHAZADA", label: "Rechazada" },
 ];
 
 export default function CuentasCobro() {
@@ -30,6 +35,50 @@ export default function CuentasCobro() {
   );
   const [busqueda, setBusqueda] = useState("");
   const [estado, setEstado] = useState("TODOS");
+
+  const queryClient = useQueryClient();
+  const sesion = useSesion();
+  const puedeGestionar =
+    sesion.data?.roles.some((r) => ["ADMIN", "GERENCIA", "SUPERVISOR"].includes(r)) ?? false;
+
+  async function refrescar() {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["cuentas"] }),
+      queryClient.invalidateQueries({ queryKey: ["actas"] }),
+      queryClient.invalidateQueries({ queryKey: ["kpis"] }),
+    ]);
+  }
+
+  async function avanzar(cuenta: CuentaCobro) {
+    try {
+      if (cuenta.estado === "GENERADA") {
+        await cambiarEstadoCuenta(cuenta.id, "EN_REVISION");
+        toast.success(`${cuenta.numero} enviada a revisión.`);
+      } else if (cuenta.estado === "EN_REVISION") {
+        await cambiarEstadoCuenta(cuenta.id, "APROBADA_SUPERVISOR");
+        toast.success(`${cuenta.numero} aprobada por el supervisor.`);
+      } else if (cuenta.estado === "APROBADA_SUPERVISOR") {
+        await cambiarEstadoCuenta(cuenta.id, "VALIDADA");
+        toast.success(`${cuenta.numero} validada por talento humano.`);
+      } else if (cuenta.estado === "VALIDADA") {
+        await cambiarEstadoCuenta(cuenta.id, "PAGADA");
+        toast.success(`${cuenta.numero} marcada como pagada.`);
+      }
+      await refrescar();
+    } catch (e) {
+      toast.error(mensajeError(e));
+    }
+  }
+
+  async function generarActa(cuenta: CuentaCobro) {
+    try {
+      const acta = await generarActaBorrador({ cuentaCobroId: cuenta.id });
+      await refrescar();
+      toast.success(`${acta.numero} generada como borrador.`);
+    } catch (e) {
+      toast.error(mensajeError(e));
+    }
+  }
 
   const filas = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
@@ -84,16 +133,34 @@ export default function CuentasCobro() {
       key: "acciones",
       header: "",
       align: "right",
-      render: (c) => (
-        <Button
-          variant="soft"
-          size="sm"
-          micro
-          onClick={() => toast.info(`Abriendo ${c.numero} (demo).`)}
-        >
-          Abrir
-        </Button>
-      ),
+      render: (c) =>
+        !puedeGestionar ? (
+          <span className="text-xs text-slate-400">—</span>
+        ) : (
+          <div className="flex justify-end gap-1">
+            {c.estado === "RECHAZADA" || c.estado === "PAGADA" ? (
+              <span className="text-xs text-slate-400">—</span>
+            ) : c.estado === "VALIDADA" ? (
+              c.tieneActa ? (
+                <Button variant="soft" size="sm" micro onClick={() => avanzar(c)}>
+                  Pagar
+                </Button>
+              ) : (
+                <Button variant="soft" size="sm" micro onClick={() => generarActa(c)}>
+                  Generar acta
+                </Button>
+              )
+            ) : (
+              <Button variant="soft" size="sm" micro onClick={() => avanzar(c)}>
+                {c.estado === "GENERADA"
+                  ? "Enviar"
+                  : c.estado === "EN_REVISION"
+                    ? "Aprobar"
+                    : "Validar"}
+              </Button>
+            )}
+          </div>
+        ),
     },
   ];
 
@@ -104,7 +171,36 @@ export default function CuentasCobro() {
         title="Cuentas de cobro"
         description="Cuentas de cobro parciales y finales asociadas al informe del período, con coherencia entre soportes, % de ejecución y valor reclamado."
         actions={
-          <Button variant="secondary" onClick={() => toast.success("Reporte exportado (demo).")}>
+          <Button
+            variant="secondary"
+            onClick={() =>
+              descargarCsv(
+                `cuentas-cobro-${new Date().toISOString().slice(0, 10)}`,
+                [
+                  "Número",
+                  "Tipo",
+                  "Periodo",
+                  "Contratista",
+                  "Contrato",
+                  "Valor",
+                  "Ejecución %",
+                  "Estado",
+                  "Fecha",
+                ],
+                filas.map((c) => [
+                  c.numero,
+                  c.tipo,
+                  c.periodo,
+                  c.contratista,
+                  c.contrato,
+                  c.valor,
+                  Math.round(c.ejecucion),
+                  c.estado,
+                  c.fecha,
+                ]),
+              )
+            }
+          >
             <Download className="h-4 w-4" /> Exportar
           </Button>
         }

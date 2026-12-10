@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useParams, notFound } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   CalendarRange,
   CircleDollarSign,
   Clock,
+  Download,
   FileStack,
   HelpCircle,
   Link2,
@@ -18,12 +20,17 @@ import { Alert } from "@/components/shared/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { EstadoContratoBadge, ModalidadBadge } from "@/components/shared/status-badge";
 import { SubirDocumento } from "@/components/documentos/subir-documento";
+import { ReemplazarDocumento } from "@/components/documentos/reemplazar-documento";
 import { useDatos, mensajeError } from "@/hooks/use-datos";
+import { useSesion } from "@/hooks/use-sesion";
 import { obtenerContrato } from "@/lib/data/repositorio";
+import { cambiarEstadoContrato } from "@/lib/data/escrituras";
 import type { ContratoDetalle, EstadoDocumento } from "@/lib/data/tipos";
-import { formatMoney, formatNumber, formatDate } from "@/lib/format";
+import { formatMoney, formatNumber, formatDate, formatBytes } from "@/lib/format";
+import { toast } from "sonner";
 
 /**
  * Detalle de contrato, con el expediente de originales cargados.
@@ -63,6 +70,54 @@ export default function DetalleContrato() {
     ["contrato", params.id],
     () => obtenerContrato(params.id),
   );
+
+  const queryClient = useQueryClient();
+  const sesion = useSesion();
+  const puedeGestionar =
+    sesion.data?.roles.some((r) =>
+      ["ADMIN", "GERENCIA", "JURIDICO", "SUPERVISOR"].includes(r),
+    ) ?? false;
+
+  async function cambiarEstado(estado: "EN_EJECUCION" | "SUSPENDIDO" | "TERMINADO" | "LIQUIDADO") {
+    try {
+      await cambiarEstadoContrato(params.id, estado);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["contrato", params.id] }),
+        queryClient.invalidateQueries({ queryKey: ["contratos"] }),
+        queryClient.invalidateQueries({ queryKey: ["kpis"] }),
+      ]);
+      toast.success(`Contrato marcado como ${estado.toLowerCase().replace(/_/g, " ")}.`);
+    } catch (e) {
+      toast.error(mensajeError(e));
+    }
+  }
+
+  async function refrescarDocumentos() {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["contrato", params.id] }),
+      queryClient.invalidateQueries({ queryKey: ["contratos"] }),
+    ]);
+  }
+
+  async function descargarDocumento(d: ContratoDetalle["documentos"][number]) {
+    try {
+      const res = await fetch(`/api/documentos/contrato/${d.id}/archivo`);
+      if (!res.ok) {
+        const cuerpo = await res.json().catch(() => null);
+        toast.error(cuerpo?.error ?? "No se pudo descargar el documento.");
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const enlace = document.createElement("a");
+      enlace.href = url;
+      enlace.download = d.nombreOriginal;
+      enlace.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      toast.error("No se pudo descargar el documento.");
+    }
+  }
 
   if (isLoading) {
     return (
@@ -120,9 +175,30 @@ export default function DetalleContrato() {
         title={data.contratista}
         description={data.objeto}
         actions={
-          <Link href={`/dashboard/actas`}>
-            <Badge variant="outline">Ver actas</Badge>
-          </Link>
+          <>
+            {puedeGestionar && data.estado === "BORRADOR" && (
+              <Button onClick={() => cambiarEstado("EN_EJECUCION")}>Activar contrato</Button>
+            )}
+            {puedeGestionar && data.estado === "EN_EJECUCION" && (
+              <>
+                <Button variant="secondary" onClick={() => cambiarEstado("SUSPENDIDO")}>
+                  Suspender
+                </Button>
+                <Button variant="ghost" onClick={() => cambiarEstado("TERMINADO")}>
+                  Terminar
+                </Button>
+              </>
+            )}
+            {puedeGestionar && data.estado === "SUSPENDIDO" && (
+              <Button onClick={() => cambiarEstado("EN_EJECUCION")}>Reactivar</Button>
+            )}
+            {puedeGestionar && data.estado === "TERMINADO" && (
+              <Button onClick={() => cambiarEstado("LIQUIDADO")}>Liquidar</Button>
+            )}
+            <Link href={`/dashboard/actas`}>
+              <Badge variant="outline">Ver actas</Badge>
+            </Link>
+          </>
         }
       />
 
@@ -159,9 +235,11 @@ export default function DetalleContrato() {
         />
         <Resumen
           icono={ShieldCheck}
-          label="Ejecución"
+          label="Ejecución económica"
           valor={`${data.ejecucion} %`}
-          detalle={`${data.actividadesValidadas} de ${data.actividadesTotal} actividades con soporte coherente`}
+          detalle={`${formatMoney(data.valorEjecutado)} de ${formatMoney(
+            data.valorTotal,
+          )} · mensual ${formatMoney(data.valorMensual)}`}
         />
         <Resumen
           icono={UserRound}
@@ -190,7 +268,7 @@ export default function DetalleContrato() {
         {docs.length ? (
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[860px] border-collapse text-left text-sm">
+              <table className="w-full min-w-[980px] border-collapse text-left text-sm">
                 <thead className="bg-slate-50 [&>tr]:border-b [&>tr]:border-slate-200">
                   <tr>
                     <th scope="col" className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
@@ -211,6 +289,9 @@ export default function DetalleContrato() {
                     <th scope="col" className="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                       Subido
                     </th>
+                    <th scope="col" className="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                      Archivo
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -221,7 +302,7 @@ export default function DetalleContrato() {
                         <td className="px-4 py-3">
                           <span className="block font-medium text-slate-800">{d.tipo}</span>
                           <span className="block text-xs text-slate-400">
-                            {d.nombreOriginal} · {(d.bytes / 1024).toFixed(0)} KB
+                            {d.nombreOriginal} · {formatBytes(d.bytes)}
                             {d.codigo ? ` · ${d.codigo}` : ""}
                           </span>
                         </td>
@@ -272,6 +353,27 @@ export default function DetalleContrato() {
                         </td>
                         <td className="px-4 py-3 text-right text-xs text-slate-500">
                           {formatDate(d.creadoEn)}
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center justify-end gap-1">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              micro
+                              onClick={() => descargarDocumento(d)}
+                              title="Descargar documento"
+                            >
+                              <Download className="h-3.5 w-3.5" /> Descargar
+                            </Button>
+                            {puedeGestionar && (
+                              <ReemplazarDocumento
+                                destino="contrato"
+                                id={params.id}
+                                documentoId={d.id}
+                                onReemplazado={() => void refrescarDocumentos()}
+                              />
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );

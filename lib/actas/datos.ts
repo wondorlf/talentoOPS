@@ -18,6 +18,12 @@
  */
 
 import { prisma } from "../data/prisma";
+import { porcentajeDelPeriodo } from "../data/ejecucion";
+import {
+  evaluarCierreContrato,
+  evaluarPeriodo,
+  type EvaluacionCumplimiento,
+} from "../seguridad-social/cumplimiento";
 import {
   ETIQUETA_BASE,
   DESCRIPCION_BASE,
@@ -85,6 +91,8 @@ export interface PeriodoActa {
 
 export interface DatosActa {
   tipo: "LIQUIDACION" | "CERTIFICACION";
+  /** Estado real del acta en la base: BORRADOR, GENERADA_IA, EN_REVISION, FIRMADA o ARCHIVADA. */
+  estado: "BORRADOR" | "GENERADA_IA" | "EN_REVISION" | "FIRMADA" | "ARCHIVADA";
   numero: string;
   ciudad: string;
   fechaEmision: Date;
@@ -136,6 +144,20 @@ export interface DatosActa {
   };
   valorAPagar: number;
   valorLetras: string;
+  /**
+   * Control del 40 % de seguridad social **del periodo** que certifica éste
+   * acta. Es lo que decide si se puede firmar: el contratista debe acreditar
+   * el 40 % de lo que cobra, y sin eso la E.S.E. queda expuesta.
+   *
+   * `null` sólo cuando no hay cobro contra el cual exigir.
+   */
+  seguridadSocial: EvaluacionCumplimiento | null;
+  /**
+   * Control del 40 % **al cierre del contrato**. No es lo mismo que el del
+   * periodo: se puede estar al día cada mes y aun así cerrar debiendo, si
+   * hubo meses sin cobro y sin planilla.
+   */
+  seguridadSocialCierre: EvaluacionCumplimiento;
   baseLegal: string;
   firmas: FirmaActa[];
 }
@@ -424,11 +446,15 @@ export async function cargarDatosActa(
   const nombreContratista = `${c.contratista.nombres} ${c.contratista.apellidos}`.trim();
   const valorAPagar = Number(a.valorPagado ?? a.cuentaCobro.valorCalculado);
 
-  // El porcentaje se calcula del balance, no se lee del registro: el valor
-  // guardado puede quedar desfasado si se agrega o corrige una certificación,
-  // y un porcentaje mal impreso en el acta es un error de difícil defensa.
-  const porcentajeEjecutado =
-    valorContrato > 0 ? Math.round((totalEjecutado / valorContrato) * 100) : 0;
+  // El porcentaje es el avance económico del periodo, no el acumulado del
+  // contrato: se compara el valor del acta contra el valor mensual pactado.
+  // Así coincide con lo que se certifica y con lo que muestra la cuenta.
+  const porcentajeEjecutado = porcentajeDelPeriodo(
+    valorAPagar,
+    valorContrato,
+    c.fechaInicio,
+    c.fechaFin,
+  );
 
   /* --- periodo: fechas, base y horas --- */
   // El supervisor muchas veces sólo marca el mes ('2024-10'); las fechas exactas
@@ -458,8 +484,43 @@ export async function cargarDatosActa(
   }
   if (periodo?.advertencia) observaciones.unshift(periodo.advertencia);
 
+  /* --- control del 40 % de seguridad social --- */
+  // Dos controles, porque son dos riesgos distintos: el del periodo evita
+  // certificar un acta sin sustento; el de cierre evita cerrar el contrato
+  // con la cuenta corrida. Se pueden cumplir uno y fallar el otro.
+  const aportesPeriodo = aportes
+    .filter((ap) => !info.periodo || ap.periodo === info.periodo)
+    .map((ap) => ({
+      periodo: ap.periodo,
+      planillaNumero: ap.planillaNumero,
+      valorTotal: Number(ap.valorTotal),
+      estado: ap.estado as "PENDIENTE" | "VERIFICADO" | "RECHAZADO",
+    }));
+
+  const seguridadSocial = evaluarPeriodo(
+    aportesPeriodo,
+    valorAPagar,
+    mesRef ? periodoALetras(mesRef) : "",
+  );
+
+  const seguridadSocialCierre = evaluarCierreContrato(
+    aportes.map((ap) => ({
+      periodo: ap.periodo,
+      planillaNumero: ap.planillaNumero,
+      valorTotal: Number(ap.valorTotal),
+      estado: ap.estado as "PENDIENTE" | "VERIFICADO" | "RECHAZADO",
+    })),
+    valorContrato,
+    c.numero,
+  );
+
+  // Un acta sin el sustento del 40 % no debe firmarse, y el acta lo dice en
+  // el mismo texto que se imprime: no en una alerta que se puede perder.
+  if (seguridadSocial.observacion) observaciones.unshift(seguridadSocial.observacion);
+
   return {
     tipo: a.estado === "FIRMADA" && saldoPorEjecutar === 0 ? "LIQUIDACION" : "CERTIFICACION",
+    estado: a.estado,
     numero: a.numero,
     ciudad,
     fechaEmision: a.creadoEn,
@@ -499,6 +560,8 @@ export async function cargarDatosActa(
     },
     valorAPagar,
     valorLetras: a.valorLetras ?? valorEnLetras(valorAPagar),
+    seguridadSocial,
+    seguridadSocialCierre,
     baseLegal: a.baseLegal ?? BASE_LEGAL,
     firmas: a.firmas.map((f) => ({
       orden: f.orden,

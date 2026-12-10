@@ -3,13 +3,13 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useParams, notFound } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   CheckCircle2,
   CircleX,
   Clock,
   FileText,
-  Upload,
 } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { Alert, Progress } from "@/components/shared/alert";
@@ -21,6 +21,10 @@ import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { EstadoRadicacionBadge, TipoPersonalBadge } from "@/components/shared/status-badge";
 import { useDatos, mensajeError } from "@/hooks/use-datos";
 import { obtenerRadicacion } from "@/lib/data/repositorio";
+import {
+  cambiarEstadoRadicacion,
+  revisarDocumentoRadicacion,
+} from "@/lib/data/escrituras";
 import type { DocumentoCheck, Radicacion } from "@/lib/data/tipos";
 import { formatDate, formatPercent, semaforoDeFecha, daysUntil } from "@/lib/format";
 import { toast } from "sonner";
@@ -48,6 +52,18 @@ export default function ExpedienteRadicacion() {
 
   const [dialogo, setDialogo] = useState<"aprobar" | "devolver" | null>(null);
   const [procesando, setProcesando] = useState(false);
+  const [observaciones, setObservaciones] = useState("");
+  const queryClient = useQueryClient();
+
+  const refrescar = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["radicacion", params.id] }),
+      queryClient.invalidateQueries({ queryKey: ["radicaciones"] }),
+      queryClient.invalidateQueries({ queryKey: ["contratistas"] }),
+      queryClient.invalidateQueries({ queryKey: ["kpis"] }),
+    ]);
+    await refetch();
+  };
 
   if (isLoading) {
     return (
@@ -94,16 +110,44 @@ export default function ExpedienteRadicacion() {
 
   async function confirmar(accion: "aprobar" | "devolver") {
     setProcesando(true);
-    // Simula la escritura; aquí entra el POST al backend + registro de auditoría.
-    await new Promise((r) => setTimeout(r, 900));
-    setProcesando(false);
-    setDialogo(null);
-    toast.success(
-      accion === "aprobar"
-        ? `${data!.radicado} aprobada. Se notificó al contratista.`
-        : `${data!.radicado} devuelta con observaciones.`,
-    );
+    try {
+      await cambiarEstadoRadicacion(
+        data!.id,
+        accion === "aprobar" ? "APROBADA" : "DEVUELTA",
+        accion === "devolver" ? observaciones : undefined,
+      );
+      await refrescar();
+      setDialogo(null);
+      setObservaciones("");
+      toast.success(
+        accion === "aprobar"
+          ? `${data!.radicado} aprobada. El contratista quedó habilitado para contratar.`
+          : `${data!.radicado} devuelta con observaciones.`,
+      );
+    } catch (e) {
+      toast.error(mensajeError(e));
+    } finally {
+      setProcesando(false);
+    }
   }
+
+  async function revisar(doc: DocumentoCheck, estado: "VALIDADO" | "RECHAZADO" | "PENDIENTE") {
+    try {
+      await revisarDocumentoRadicacion(doc.id, estado);
+      await refrescar();
+      toast.success(
+        estado === "VALIDADO"
+          ? `«${doc.nombre}» validado.`
+          : estado === "RECHAZADO"
+            ? `«${doc.nombre}» marcado como ilegible.`
+            : `«${doc.nombre}» devuelto a pendiente.`,
+      );
+    } catch (e) {
+      toast.error(mensajeError(e));
+    }
+  }
+
+  const cerrada = data.estado === "APROBADA";
 
   return (
     <>
@@ -120,13 +164,17 @@ export default function ExpedienteRadicacion() {
         description={`Checklist diferenciado para personal ${data.tipoPersonal.toLowerCase()} · radicada el ${formatDate(data.fecha)}.`}
         actions={
           <>
-            <Button variant="secondary" onClick={() => toast.info("Subida de soportes (demo).")}>
-              <Upload className="h-4 w-4" /> Cargar soporte
-            </Button>
-            <Button variant="secondary" onClick={() => setDialogo("devolver")}>
+            <Button
+              variant="secondary"
+              onClick={() => setDialogo("devolver")}
+              disabled={cerrada}
+            >
               <CircleX className="h-4 w-4" /> Devolver
             </Button>
-            <Button onClick={() => setDialogo("aprobar")} disabled={faltantes > 0}>
+            <Button
+              onClick={() => setDialogo("aprobar")}
+              disabled={faltantes > 0 || cerrada}
+            >
               <CheckCircle2 className="h-4 w-4" /> Aprobar carpeta
             </Button>
           </>
@@ -244,17 +292,36 @@ export default function ExpedienteRadicacion() {
                       </td>
                       <td className="px-4 py-3 text-right">
                         <div className="flex justify-end gap-2">
-                          <Button variant="ghost" size="sm" micro onClick={() => toast.info(`Vista previa de «${doc.nombre}» (demo).`)}>
-                            Ver
-                          </Button>
-                          {doc.estado !== "VALIDADO" && (
+                          {doc.estado !== "VALIDADO" ? (
+                            <>
+                              <Button
+                                variant="soft"
+                                size="sm"
+                                micro
+                                onClick={() => revisar(doc, "VALIDADO")}
+                                disabled={cerrada}
+                              >
+                                Validar
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                micro
+                                onClick={() => revisar(doc, "RECHAZADO")}
+                                disabled={cerrada}
+                              >
+                                Rechazar
+                              </Button>
+                            </>
+                          ) : (
                             <Button
-                              variant="soft"
+                              variant="ghost"
                               size="sm"
                               micro
-                              onClick={() => toast.success(`«${doc.nombre}» marcado como validado.`)}
+                              onClick={() => revisar(doc, "PENDIENTE")}
+                              disabled={cerrada}
                             >
-                              Validar
+                              Quitar validación
                             </Button>
                           )}
                         </div>
@@ -311,6 +378,8 @@ export default function ExpedienteRadicacion() {
             <textarea
               id="obs"
               rows={4}
+              value={observaciones}
+              onChange={(e) => setObservaciones(e.target.value)}
               placeholder="Ej. Falta certificado ARL vigente y el título está ilegible."
               className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
             />

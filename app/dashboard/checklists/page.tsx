@@ -1,31 +1,93 @@
 "use client";
 
-import { useState } from "react";
-import { ClipboardCheck, Plus, Sparkles, Upload } from "lucide-react";
+import { useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { ClipboardCheck, Plus } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
+import { Alert } from "@/components/shared/alert";
 import { Card, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input, Select } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { DataTable, type Columna } from "@/components/shared/data-table";
-import { CHECKLISTS, type Checklist, type ItemChecklist } from "@/lib/data/checklists";
+import { useDatos, mensajeError } from "@/hooks/use-datos";
+import { useSesion } from "@/hooks/use-sesion";
+import { listarChecklists } from "@/lib/data/repositorio";
+import { crearChecklistItem } from "@/lib/data/escrituras";
+import type { ChecklistPersonal, ItemChecklistDb, TipoPersonal } from "@/lib/data/tipos";
 import { CONTROL_DOCUMENTO } from "@/lib/data/checklist-oficial";
-import { NOMBRE_TIPO, type TipoPersonal } from "@/lib/data/tipos";
 import { toast } from "sonner";
 
+const SECCIONES = [
+  { valor: "REQUISITOS_MINIMOS", label: "Requisitos mínimos" },
+  { valor: "DOCUMENTOS_CONTRACTUALES", label: "Documentos contractuales" },
+  { valor: "POR_ADICION", label: "Por adición en valor/tiempo" },
+] as const;
+
+const FORM_VACIO = {
+  referencia: "",
+  nombre: "",
+  codigo: "",
+  seccion: "REQUISITOS_MINIMOS" as (typeof SECCIONES)[number]["valor"],
+  obligatorio: true,
+  requiereVencimiento: false,
+  vigenciaMeses: "",
+  aplicaA: "",
+  resultadoEsperado: "",
+};
+
 export default function Checklists() {
+  const { data, isLoading, isError, error, refetch } = useDatos<ChecklistPersonal[]>(
+    ["checklists"],
+    listarChecklists,
+  );
   const [seleccion, setSeleccion] = useState<TipoPersonal>("MEDICO");
-  const checklist: Checklist = CHECKLISTS.find((c) => c.tipo === seleccion) ?? CHECKLISTS[0];
+  const [nuevoAbierto, setNuevoAbierto] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+  const [form, setForm] = useState(FORM_VACIO);
+  const queryClient = useQueryClient();
+  const sesion = useSesion();
+  const puedeEditar =
+    sesion.data?.roles.some((r) => r === "ADMIN" || r === "TALENTO_HUMANO") ?? false;
 
-  const obligatorios = checklist.items.filter((i) => i.obligatorio).length;
-  const conVencimiento = checklist.items.filter((i) => i.requiereVencimiento).length;
+  const checklist = useMemo(
+    () => data?.find((c) => c.tipo === seleccion) ?? data?.[0],
+    [data, seleccion],
+  );
 
-  const columnas: Columna<ItemChecklist>[] = [
+  const obligatorios = checklist?.items.filter((i) => i.obligatorio).length ?? 0;
+  const conVencimiento = checklist?.items.filter((i) => i.requiereVencimiento).length ?? 0;
+
+  async function guardarItem() {
+    if (!checklist) return;
+    setGuardando(true);
+    try {
+      await crearChecklistItem({ ...form, tipoPersonal: checklist.tipo });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["checklists"] }),
+        queryClient.invalidateQueries({ queryKey: ["radicaciones"] }),
+      ]);
+      setNuevoAbierto(false);
+      setForm(FORM_VACIO);
+      toast.success("Requisito agregado. Las próximas radicaciones de este perfil lo incluirán.");
+    } catch (e) {
+      toast.error(mensajeError(e));
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  const columnas: Columna<ItemChecklistDb>[] = [
     {
       key: "referencia",
       header: "N.º",
       className: "w-16",
       render: (i) => (
-        <span className="font-mono text-xs font-bold tabular-nums text-slate-400">{i.referencia}</span>
+        <span className="font-mono text-xs font-bold tabular-nums text-slate-400">
+          {i.referencia ?? i.orden}
+        </span>
       ),
     },
     {
@@ -58,14 +120,18 @@ export default function Checklists() {
       key: "obligatorio",
       header: "Requerido",
       render: (i) =>
-        i.obligatorio ? <Badge variant="danger">Obligatorio</Badge> : <Badge variant="neutral">Opcional</Badge>,
+        i.obligatorio ? (
+          <Badge variant="danger">Obligatorio</Badge>
+        ) : (
+          <Badge variant="neutral">Opcional</Badge>
+        ),
     },
     {
       key: "vencimiento",
       header: "Vigencia",
       render: (i) =>
         i.requiereVencimiento ? (
-          <Badge variant="warning">{i.vigenciaMeses} meses</Badge>
+          <Badge variant="warning">{i.vigenciaMeses ? `${i.vigenciaMeses} meses` : "Controla"}</Badge>
         ) : (
           <span className="text-xs text-slate-400">No vence</span>
         ),
@@ -79,16 +145,29 @@ export default function Checklists() {
         title="Checklists por tipo de personal"
         description={`Lista de chequeo oficial de requisitos mínimos de contratación, ${CONTROL_DOCUMENTO.refrenda}. La IA clasifica cada documento contra el código correspondiente y reporta faltantes o vencidos.`}
         actions={
-          <Button onClick={() => toast.info("Editor de checklist (demo).")}>
-            <Plus className="h-4 w-4" /> Nuevo item
-          </Button>
+          puedeEditar ? (
+            <Button onClick={() => setNuevoAbierto(true)} disabled={!checklist}>
+              <Plus className="h-4 w-4" /> Nuevo item
+            </Button>
+          ) : undefined
         }
       />
 
+      {isError && (
+        <Alert tipo="danger" title="No se pudieron cargar los checklists" className="mb-6">
+          <div className="flex items-center justify-between gap-3">
+            <span>{mensajeError(error)}</span>
+            <Button variant="secondary" size="sm" onClick={() => refetch()}>
+              Reintentar
+            </Button>
+          </div>
+        </Alert>
+      )}
+
       {/* Selector de perfil */}
       <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        {CHECKLISTS.map((c) => {
-          const activo = c.tipo === seleccion;
+        {(data ?? []).map((c) => {
+          const activo = c.tipo === checklist?.tipo;
           return (
             <button
               key={c.tipo}
@@ -102,7 +181,7 @@ export default function Checklists() {
               }`}
             >
               <div className="flex items-start justify-between gap-2">
-                <p className={`micro-label ${activo ? "text-blue-600" : ""}`}>{NOMBRE_TIPO[c.tipo]}</p>
+                <p className={`micro-label ${activo ? "text-blue-600" : ""}`}>{c.tipoNombre}</p>
                 <ClipboardCheck
                   className={`h-4 w-4 shrink-0 ${activo ? "text-blue-600" : "text-slate-300"}`}
                   aria-hidden="true"
@@ -117,32 +196,163 @@ export default function Checklists() {
         })}
       </div>
 
-      <Card>
-        <CardHeader>
-          <div>
-            <CardTitle eyebrow={`Perfil ${NOMBRE_TIPO[seleccion].toLowerCase()}`}>{checklist.nombre}</CardTitle>
-            <CardDescription>
-              Aplica a todas las modalidades de pago. {obligatorios} obligatorios y {conVencimiento} con
-              control de vencimiento.
-            </CardDescription>
+      {checklist && (
+        <Card>
+          <CardHeader>
+            <div>
+              <CardTitle eyebrow={`Perfil ${checklist.tipoNombre.toLowerCase()}`}>
+                {checklist.nombre}
+              </CardTitle>
+              <CardDescription>
+                Versión {checklist.version}. Aplica a todas las modalidades de pago. {obligatorios}{" "}
+                obligatorios y {conVencimiento} con control de vencimiento.
+              </CardDescription>
+            </div>
+          </CardHeader>
+          <DataTable
+            columnas={columnas}
+            filas={checklist.items}
+            clave={(i) => i.id}
+            cargando={isLoading}
+            vacioTitulo="Checklist vacío"
+            vacioDescripcion="Agrega el primer requisito de este perfil."
+            vacioAccion={
+              puedeEditar ? (
+                <Button onClick={() => setNuevoAbierto(true)}>
+                  <Plus className="h-4 w-4" /> Nuevo item
+                </Button>
+              ) : undefined
+            }
+          />
+        </Card>
+      )}
+
+      <Dialog open={nuevoAbierto} onOpenChange={setNuevoAbierto}>
+        <DialogContent
+          title="Nuevo requisito"
+          description={
+            checklist
+              ? `Se agrega al checklist ${checklist.nombre} y lo verán las próximas radicaciones.`
+              : undefined
+          }
+          size="lg"
+        >
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="n-nombre" required>
+                Nombre del requisito
+              </Label>
+              <Input
+                id="n-nombre"
+                value={form.nombre}
+                onChange={(e) => setForm({ ...form, nombre: e.target.value })}
+                placeholder="Ej. Certificado de afiliación a salud"
+                autoComplete="off"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="n-codigo" required>
+                Clasificador del documento
+              </Label>
+              <Input
+                id="n-codigo"
+                value={form.codigo}
+                onChange={(e) => setForm({ ...form, codigo: e.target.value })}
+                placeholder="Ej. AFILIACION_SALUD"
+                autoComplete="off"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="n-referencia">Número en el formato</Label>
+              <Input
+                id="n-referencia"
+                value={form.referencia}
+                onChange={(e) => setForm({ ...form, referencia: e.target.value })}
+                placeholder="Ej. 16.3.b"
+                autoComplete="off"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="n-seccion">Sección</Label>
+              <Select
+                id="n-seccion"
+                value={form.seccion}
+                onChange={(e) =>
+                  setForm({ ...form, seccion: e.target.value as (typeof SECCIONES)[number]["valor"] })
+                }
+              >
+                {SECCIONES.map((s) => (
+                  <option key={s.valor} value={s.valor}>
+                    {s.label}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="n-vigencia">Vigencia (meses)</Label>
+              <Input
+                id="n-vigencia"
+                type="number"
+                min={1}
+                value={form.vigenciaMeses}
+                onChange={(e) => setForm({ ...form, vigenciaMeses: e.target.value })}
+                placeholder="Vacío si no vence"
+                disabled={!form.requiereVencimiento}
+              />
+            </div>
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="n-aplica">Aplica a</Label>
+              <Input
+                id="n-aplica"
+                value={form.aplicaA}
+                onChange={(e) => setForm({ ...form, aplicaA: e.target.value })}
+                placeholder="Ej. Todo el personal asistencial"
+                autoComplete="off"
+              />
+            </div>
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="n-resultado">Qué se comprueba (ítems de proceso)</Label>
+              <Input
+                id="n-resultado"
+                value={form.resultadoEsperado}
+                onChange={(e) => setForm({ ...form, resultadoEsperado: e.target.value })}
+                placeholder="Ej. Que la convocatoria esté publicada en el SECOP"
+                autoComplete="off"
+              />
+            </div>
+            <label className="flex items-center gap-2 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                checked={form.obligatorio}
+                onChange={(e) => setForm({ ...form, obligatorio: e.target.checked })}
+                className="h-4 w-4 rounded border-slate-300"
+              />
+              Obligatorio
+            </label>
+            <label className="flex items-center gap-2 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                checked={form.requiereVencimiento}
+                onChange={(e) => setForm({ ...form, requiereVencimiento: e.target.checked })}
+                className="h-4 w-4 rounded border-slate-300"
+              />
+              Controla vencimiento
+            </label>
           </div>
-          <div className="flex gap-2">
-            <Button variant="secondary" size="sm" onClick={() => toast.info("Plantilla exportada (demo).")}>
-              <Upload className="h-3.5 w-3.5" /> Importar
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setNuevoAbierto(false)} disabled={guardando}>
+              Cancelar
             </Button>
-            <Button variant="soft" size="sm" onClick={() => toast.info("Sugerencia IA aplicada (demo).")}>
-              <Sparkles className="h-3.5 w-3.5" /> Sugerir con IA
+            <Button
+              onClick={guardarItem}
+              loading={guardando}
+              disabled={!form.nombre.trim() || !form.codigo.trim()}
+            >
+              <Plus className="h-4 w-4" /> Agregar requisito
             </Button>
-          </div>
-        </CardHeader>
-        <DataTable
-          columnas={columnas}
-          filas={checklist.items}
-          clave={(i) => `${i.orden}-${i.codigo}`}
-          vacioTitulo="Checklist vacío"
-          vacioDescripcion="Agrega el primer requisito de este perfil."
-        />
-      </Card>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
