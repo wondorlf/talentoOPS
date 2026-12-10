@@ -33,5 +33,9 @@ __pycache__/
 
 # Originales subidos (cédulas, planillas, contratos). NUNCA al repositorio:
 # son datos personales sujetos a la Ley 1581 y además pesan. Su respaldo es
-# un backup aparte, no Git — ver storage/README.md.
+# un backup aparte, no Git.
 storage/
+
+# Herramientas locales del espacio de trabajo (Serena, Freebuff)
+.serena/
+.freebuff/
