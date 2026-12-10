@@ -39,3 +39,6 @@ storage/
 # Herramientas locales del espacio de trabajo (Serena, Freebuff)
 .serena/
 .freebuff/
+
+# Registro del servidor arrancado por .devcontainer/start.sh
+.devcontainer/logs/

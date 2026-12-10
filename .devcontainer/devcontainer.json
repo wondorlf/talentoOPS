@@ -4,11 +4,16 @@
   "service": "app",
   "workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
   "shutdownAction": "stopCompose",
+  "features": {
+    "ghcr.io/devcontainers/features/sshd:1": {
+      "version": "latest"
+    }
+  },
   "forwardPorts": [3000, 3306],
   "portsAttributes": {
     "3000": {
       "label": "TalentoOPS IA",
-      "onAutoForward": "notify"
+      "onAutoForward": "openBrowserOnce"
     },
     "3306": {
       "label": "MariaDB",
@@ -17,6 +22,7 @@
     }
   },
   "postCreateCommand": "bash .devcontainer/post-create.sh",
+  "postStartCommand": "bash .devcontainer/start.sh",
   "remoteUser": "node",
   "customizations": {
     "vscode": {
