@@ -178,21 +178,8 @@ storage/              Originales subidos (ignorado por Git)
 
 ## Limitaciones conocidas
 
-- Los documentos demo del seed apuntan a archivos que no se versionan: al clonar,
-  la descarga responde 404 con un mensaje explicativo hasta que subas originales
-  o restaures un backup de `storage/`.
 - `npm audit` reporta avisos transitivos de `exceljs` (`unzipper`, `glob`,
   `uuid`). El paquete solo se usa para **generar** `.xlsx`, no para leer archivos
   de terceros.
 - En producción, Next.js enmascara los mensajes de error lanzados por Server
   Actions; en `npm run dev` se ven completos.
-
-## Documentación
-
-| Documento | Contenido |
-|---|---|
-| [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) | Capas, decisiones técnicas y paso de mock a base de datos |
-| [`docs/FLUJOS.md`](docs/FLUJOS.md) | Flujo precontractual → poscontractual |
-| [`docs/ROADMAP.md`](docs/ROADMAP.md) | Fases y pendientes |
-| [`docs/design-system/EGAN_DESIGN_SYSTEM.md`](docs/design-system/EGAN_DESIGN_SYSTEM.md) | Sistema de diseño EGAN |
-| [`entregable/docs/Documentacion_Proyecto.md`](entregable/docs/Documentacion_Proyecto.md) | Documento maestro del proyecto |
